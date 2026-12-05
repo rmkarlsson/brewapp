@@ -1,0 +1,117 @@
+A recipe has the following parts:
+
+name: Denny Conn imperial porter
+version: 1.1
+batch_size_l: 9.2
+boil_time_min: 120
+target_og_plato: 20.5
+target_ibu: 35
+
+mash_fermentables:
+  - name: Best a-xl
+    percent: 62
+  - name: Brunmalt
+    percent: 9
+  - name: Munich I
+    percent: 14
+  - name: Simpson T50
+    percent: 3
+  - name: Crisp 240
+    percent: 5.5
+  - name: Low color chocolate malt
+    percent: 7
+
+fermentor_fermentables:
+ 
+boil_hops:
+  - name: Magnum
+    percent: 85
+    boil_time_min: 60
+
+  - name: Styrian golding
+    percent: 15
+    boil_time_min: 15
+
+ions:
+  - name: Chloride
+    salt_name: Calcium chloride
+    amount_mg_per_l: 60.0
+  - name: Sulfate
+    salt_name: Calcium sulfate
+    amount_mg_per_l: 50.0
+
+comments:
+  - ""
+
+
+UC1: Add new recipe:
+A. Create recipe: with own system and adding all parts in a recipe, see above
+
+UC2: Add mash profile, used by recipe:
+A. Add temp and time per step
+
+
+UC3: When creating a recipe, select mash profile
+
+UC4: Create a system profile:
+    min_mash_volume_l: float = 10.0       # praktisk minsta vätskemängd i kärlet
+    max_grain_per_mash_kg: float = 2,6    # max malt i kort maltpipa
+    boil_off_l_per_hour: float = 3.0      # kokförlust per timme
+    trub_loss_l: float = 1.2              # kon + humle + dödutrymme
+    mash_efficiency: float = 0.8
+    boiler_diameter_mm: float = 348          # diameter på kokkärl
+    system_weight_kg: float = 15.0                # vikt på systemet (kg), används för att beräkna energibehov
+
+
+UC5: When ceating a recipe, select system profile
+
+UC6: When viewing/editing a recipe, view resulting malt bill and hops, water, salts
+
+UC7: Add own water profile
+A. Add sulfat ions, ppm
+B. Add chloride ions, ppm
+
+UC8: When creating a new recipe, select a target water profile
+A. Add sulfat ions, ppm
+B. Add chloride ions, ppm
+
+UC9: Add a SHBF style guide:
+
+UC10: When viewing editing a recipe, compare parameters with a selected style
+
+UC11: Calculate mash efficiency
+A. Get malt bill adjusted with mash efficiency based on previous brews recepie + system -> malt bill [g] mash and fermentor, hops [g], water [l], salts [g]
+
+
+Brewday view:
+
+Get a check list:
+A. Get checklist of actions
+A1. Fill water, show how much
+A2. Add salts, show how much 
+A3. Add acids, save amount
+A4. Start heat
+A5. Mash in
+A6. Take pH, save value
+A7. Add more adic if needs, save amount
+A8. If applicable replace malt
+A81. Take pH, save value
+A82. Add more adic if needs, save amount
+A9. Remove grains
+A10. Take gravity reading and volume, save values
+A11. Adjust boil-time if low gravity
+A12. Take pH, save value
+A13. Adjust if needed with acid, save value
+A15. List hops to add for all stages, what hop and how much per addition
+A16. At boil time end, take gravity reading and volume, save values (will be used for brewhouse adjustment)
+
+
+Tasting view:
+UC40: Select a recipe and add tasing notes for future adjustments 
+A1. Save colour and appearance notes
+A2. Save aroma notes
+A3. Save tasting notes
+A4. Save notes for changes to next batch
+
+
+
