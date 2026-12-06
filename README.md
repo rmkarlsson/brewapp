@@ -1,8 +1,8 @@
 A recipe has the following parts:
 
 name: Denny Conn imperial porter
-version: 1.1
-batch_size_l: 9.2
+version: 1 # Assigned automatically when the draft is frozen
+batch_size_l: 9.2 # Target volume into the fermenter
 boil_time_min: 120
 target_og_plato: 20.5
 target_ibu: 35
@@ -43,6 +43,12 @@ ions:
 comments:
   - ""
 
+Platform requirement: The application must run on Linux (Ubuntu).
+Development environment: Use a Docker Dev Container so the .NET SDK and development tools do not need to be installed on each host machine.
+Architecture requirement: Keep calculation logic in small, single-purpose classes with clear interfaces; the application entry point and controllers should only orchestrate.
+Testing requirement: Core calculation logic and business rules must have unit tests.
+Recipe versioning: Drafts are editable. Explicitly freezing a draft assigns the next sequential integer version (1, 2, ...); frozen versions are immutable. Freezing does not require a brew. Later edits create a new draft, and each brew session references a frozen version.
+Brew history: A committed recipe version can have multiple brew sessions, each with its own measurements. Multiple tasting notes can be recorded for a brew session; the session links them to the recipe version used.
 
 UC1: Add new recipe:
 A. Create recipe: with own system and adding all parts in a recipe, see above
@@ -82,6 +88,9 @@ UC10: When viewing editing a recipe, compare parameters with a selected style
 UC11: Calculate mash efficiency
 A. Get malt bill adjusted with mash efficiency based on previous brews recepie + system -> malt bill [g] mash and fermentor, hops [g], water [l], salts [g]
 
+UC12: User account:
+A. Create an account with name, email and password
+B. Log in with email and password
 
 Brewday view:
 
