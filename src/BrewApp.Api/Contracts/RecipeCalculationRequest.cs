@@ -9,10 +9,6 @@ public sealed record RecipeCalculationRequest
     /// <summary>The editable recipe values to calculate.</summary>
     [Required, ValidateObjectMembers]
     public required RecipeDraftRequest Recipe { get; init; }
-
-    /// <summary>The brewing system, efficiency and water data used for this calculation.</summary>
-    [Required, ValidateObjectMembers]
-    public required CalculationContextRequest Context { get; init; }
 }
 
 /// <summary>Recipe fields used by the calculation preview.</summary>
@@ -38,6 +34,18 @@ public sealed record RecipeDraftRequest
     [Range(typeof(decimal), "0", "500")]
     public required decimal TargetIbu { get; init; }
 
+    /// <summary>Saved system profile used for the calculation.</summary>
+    [Required]
+    public Guid? SystemProfileId { get; init; }
+
+    /// <summary>Saved source water profile used for the calculation.</summary>
+    [Required]
+    public Guid? SourceWaterProfileId { get; init; }
+
+    /// <summary>Saved target water profile used for the calculation.</summary>
+    [Required]
+    public Guid? TargetWaterProfileId { get; init; }
+
     /// <summary>Malt ingredients and their shares of total malt weight.</summary>
     [Required, MinLength(1), ValidateEnumeratedItems]
     public required List<MaltShareRequest> MashFermentables { get; init; }
@@ -53,26 +61,6 @@ public sealed record RecipeDraftRequest
     /// <summary>The salt chosen to adjust each target water ion.</summary>
     [Required, ValidateEnumeratedItems]
     public required List<SaltSelectionRequest> SaltSelections { get; init; }
-}
-
-/// <summary>Calculation inputs that are not stored as recipe ingredient quantities.</summary>
-public sealed record CalculationContextRequest
-{
-    /// <summary>The brewing system and its volume losses.</summary>
-    [Required, ValidateObjectMembers]
-    public required SystemProfileRequest System { get; init; }
-
-    /// <summary>Mash efficiency estimate, expressed as a fraction from 0 to 1.</summary>
-    [Range(typeof(decimal), "0.001", "1")]
-    public required decimal MashEfficiency { get; init; }
-
-    /// <summary>Measured starting-water ion concentrations.</summary>
-    [Required, ValidateObjectMembers]
-    public required WaterProfileRequest SourceWater { get; init; }
-
-    /// <summary>Desired water ion concentrations.</summary>
-    [Required, ValidateObjectMembers]
-    public required WaterProfileRequest TargetWater { get; init; }
 }
 
 /// <summary>A fermentable ingredient percentage in the recipe.</summary>
@@ -129,34 +117,6 @@ public sealed record SaltSelectionRequest
     /// <summary>Supported salt name: Calcium chloride or Calcium sulfate.</summary>
     [Required, StringLength(200, MinimumLength = 1)]
     public required string SaltName { get; init; }
-}
-
-/// <summary>A brewing system's volume-related properties.</summary>
-public sealed record SystemProfileRequest
-{
-    /// <summary>System name.</summary>
-    [Required, StringLength(200, MinimumLength = 1)]
-    public required string Name { get; init; }
-
-    /// <summary>Boil-off volume per hour, in liters.</summary>
-    [Range(typeof(decimal), "0", "1000")]
-    public required decimal BoilOffLitersPerHour { get; init; }
-
-    /// <summary>Trub and dead-space loss, in liters.</summary>
-    [Range(typeof(decimal), "0", "1000")]
-    public required decimal TrubLossLiters { get; init; }
-}
-
-/// <summary>A water profile containing named ion concentrations.</summary>
-public sealed record WaterProfileRequest
-{
-    /// <summary>Water profile name.</summary>
-    [Required, StringLength(200, MinimumLength = 1)]
-    public required string Name { get; init; }
-
-    /// <summary>Ion concentrations in milligrams per liter.</summary>
-    [Required, MinLength(1), ValidateEnumeratedItems]
-    public required List<WaterIonLevelRequest> Ions { get; init; }
 }
 
 /// <summary>An ion concentration in a water profile.</summary>

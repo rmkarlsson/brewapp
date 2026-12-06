@@ -13,8 +13,29 @@ internal sealed class RecipeCalculationService(
 {
     public async Task<RecipeCalculationResponse> CalculateAsync(
         RecipeCalculationRequest request,
+        string ownerId,
         CancellationToken cancellationToken)
     {
+        var system = await dbContext.SystemProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                profile => profile.Id == request.Recipe.SystemProfileId && profile.OwnerId == ownerId,
+                cancellationToken);
+        var sourceWater = await dbContext.WaterProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                profile => profile.Id == request.Recipe.SourceWaterProfileId && profile.OwnerId == ownerId,
+                cancellationToken);
+        var targetWater = await dbContext.WaterProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                profile => profile.Id == request.Recipe.TargetWaterProfileId && profile.OwnerId == ownerId,
+                cancellationToken);
+        if (system is null || sourceWater is null || targetWater is null)
+        {
+            throw new ArgumentException("Selected profiles were not found for the current user.");
+        }
+
         var maltCatalog = await dbContext.Fermentables
             .AsNoTracking()
             .Select(item => new MaltCatalogEntry(item.Name, item.ExtractPercent))
@@ -44,15 +65,12 @@ internal sealed class RecipeCalculationService(
                 .ToArray());
 
         var context = new RecipeCalculationContext(
-            new SystemProfile(
-                request.Context.System.Name,
-                request.Context.System.BoilOffLitersPerHour,
-                request.Context.System.TrubLossLiters),
-            request.Context.MashEfficiency,
+            new SystemProfile(system.Name, system.BoilOffLitersPerHour, system.TrubLossLiters),
+            system.MashEfficiency,
             maltCatalog,
             hopCatalog,
-            ToWaterProfile(request.Context.SourceWater),
-            ToWaterProfile(request.Context.TargetWater));
+            BrewingProfileMappings.ToCore(sourceWater),
+            BrewingProfileMappings.ToCore(targetWater));
 
         var plan = calculator.Calculate(recipe, context);
         return new RecipeCalculationResponse(
@@ -88,10 +106,4 @@ internal sealed class RecipeCalculationService(
                 .ToArray());
     }
 
-    private static WaterProfile ToWaterProfile(WaterProfileRequest request) =>
-        new(
-            request.Name,
-            request.Ions
-                .Select(ion => new WaterIonLevel(ion.IonName, ion.AmountMgPerL))
-                .ToArray());
 }

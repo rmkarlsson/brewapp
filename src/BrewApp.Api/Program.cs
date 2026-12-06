@@ -33,6 +33,7 @@ builder.Services.AddSingleton<IRecipeCalculator, RecipeCalculator>();
 builder.Services.AddScoped<IRecipeCalculationService, RecipeCalculationService>();
 builder.Services.AddScoped<IRecipeService, RecipeService>();
 builder.Services.AddScoped<IIngredientCatalogService, IngredientCatalogService>();
+builder.Services.AddScoped<IBrewingProfileService, BrewingProfileService>();
 
 var app = builder.Build();
 
@@ -51,6 +52,7 @@ app.MapRegistrationEndpoint();
 app.MapRecipeEndpoints();
 app.MapRecipeCalculationEndpoints();
 app.MapIngredientCatalogEndpoints();
+app.MapBrewingProfileEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing"))
 {

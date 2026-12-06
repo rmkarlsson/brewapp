@@ -134,7 +134,9 @@ The API registers named accounts at `POST /api/v1/auth/register` and uses ASP.NE
 - `POST /api/v1/recipes/{id}/freeze` assigns the next sequential version and stores an immutable snapshot.
 - `GET /api/v1/recipes/{id}/versions/{version}` reads a frozen snapshot.
 
-Drafts and frozen snapshots store ingredient shares and recipe targets as JSONB; calculated quantities are not persisted. The API applies EF Core migrations when it starts. In the Dev Container, run the API from `/workspaces` with `dotnet run --project src/BrewApp.Api`; `src/BrewApp.Api/BrewApp.Api.http` contains example authentication and recipe requests. Run all tests with `dotnet test BrewApp.sln`.
+Each account manages its own system and water profiles. Create profiles with `POST /api/v1/system-profiles` and `POST /api/v1/water-profiles`; both collections also support authenticated `GET` list, `GET /{id}`, and `PUT /{id}` operations. A recipe draft must reference one system profile, a source-water profile, and a target-water profile using their IDs. `POST /api/v1/recipe-calculations` is authenticated and uses those saved profiles rather than accepting inline calculation context. Profiles owned by another user cannot be used.
+
+Drafts and frozen recipe snapshots store ingredient shares and recipe targets as JSONB; calculated quantities are not persisted. Each frozen version also stores a JSONB snapshot of the system, source-water, and target-water profile values used at freeze time, so later profile edits do not change historical versions. Older recipe versions without profile snapshots remain readable. The API applies EF Core migrations when it starts. In the Dev Container, run the API from `/workspaces` with `dotnet run --project src/BrewApp.Api`; `src/BrewApp.Api/BrewApp.Api.http` contains example authentication, profile, recipe, and calculation requests. Run all tests with `dotnet test BrewApp.sln`.
 
 The shared ingredient catalog is seeded from the project's Python malt and hop data. It includes fermentables (extract fraction and EBC color) and hops (alpha-acid fraction and optional note). Read access is public; adding entries requires authentication:
 

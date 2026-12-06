@@ -10,6 +10,12 @@ internal sealed class RecipeEntity
 
     public string? DraftJson { get; set; }
 
+    public Guid? SystemProfileId { get; set; }
+
+    public Guid? SourceWaterProfileId { get; set; }
+
+    public Guid? TargetWaterProfileId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -17,6 +23,12 @@ internal sealed class RecipeEntity
     public int Revision { get; set; }
 
     public ApplicationUser Owner { get; set; } = null!;
+
+    public SystemProfileEntity? SystemProfile { get; set; }
+
+    public WaterProfileEntity? SourceWaterProfile { get; set; }
+
+    public WaterProfileEntity? TargetWaterProfile { get; set; }
 
     public List<RecipeVersionEntity> Versions { get; set; } = [];
 }

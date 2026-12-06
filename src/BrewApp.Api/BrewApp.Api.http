@@ -1,6 +1,9 @@
 @baseUrl = http://localhost:5077
 @accessToken = paste-access-token-here
 @recipeId = paste-recipe-id-here
+@systemProfileId = paste-system-profile-id-here
+@sourceWaterProfileId = paste-source-water-profile-id-here
+@targetWaterProfileId = paste-target-water-profile-id-here
 @fermentableId = paste-fermentable-id-here
 @hopId = paste-hop-id-here
 
@@ -57,6 +60,93 @@ Content-Type: application/json
   "password": "Brewing!12345"
 }
 
+### Create a system profile
+POST {{baseUrl}}/api/v1/system-profiles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Small electric system",
+  "minMashVolumeL": 10,
+  "maxGrainPerMashKg": 2.6,
+  "boilOffLitersPerHour": 3,
+  "trubLossLiters": 1.2,
+  "mashEfficiency": 0.72,
+  "boilerDiameterMm": 348,
+  "systemWeightKg": 15
+}
+
+### List system profiles
+GET {{baseUrl}}/api/v1/system-profiles
+Authorization: Bearer {{accessToken}}
+
+### Get a system profile
+GET {{baseUrl}}/api/v1/system-profiles/{{systemProfileId}}
+Authorization: Bearer {{accessToken}}
+
+### Update a system profile
+PUT {{baseUrl}}/api/v1/system-profiles/{{systemProfileId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Small electric system",
+  "minMashVolumeL": 10,
+  "maxGrainPerMashKg": 2.6,
+  "boilOffLitersPerHour": 3,
+  "trubLossLiters": 1.2,
+  "mashEfficiency": 0.72,
+  "boilerDiameterMm": 348,
+  "systemWeightKg": 15
+}
+
+### Create a source water profile
+POST {{baseUrl}}/api/v1/water-profiles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Source water",
+  "ions": [
+    { "ionName": "Chloride", "amountMgPerL": 6.8 },
+    { "ionName": "Sulfate", "amountMgPerL": 9.4 }
+  ]
+}
+
+### Create a target water profile
+POST {{baseUrl}}/api/v1/water-profiles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Target water",
+  "ions": [
+    { "ionName": "Chloride", "amountMgPerL": 60 },
+    { "ionName": "Sulfate", "amountMgPerL": 50 }
+  ]
+}
+
+### List water profiles
+GET {{baseUrl}}/api/v1/water-profiles
+Authorization: Bearer {{accessToken}}
+
+### Get a water profile
+GET {{baseUrl}}/api/v1/water-profiles/{{sourceWaterProfileId}}
+Authorization: Bearer {{accessToken}}
+
+### Update a water profile
+PUT {{baseUrl}}/api/v1/water-profiles/{{sourceWaterProfileId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Source water",
+  "ions": [
+    { "ionName": "Chloride", "amountMgPerL": 6.8 },
+    { "ionName": "Sulfate", "amountMgPerL": 9.4 }
+  ]
+}
+
 ### List the current user's recipes
 GET {{baseUrl}}/api/v1/recipes
 Authorization: Bearer {{accessToken}}
@@ -72,6 +162,9 @@ Content-Type: application/json
   "boilTimeMin": 120,
   "targetOgPlato": 20.5,
   "targetIbu": 0,
+  "systemProfileId": "{{systemProfileId}}",
+  "sourceWaterProfileId": "{{sourceWaterProfileId}}",
+  "targetWaterProfileId": "{{targetWaterProfileId}}",
   "mashFermentables": [
     { "name": "Pale Ale Malt", "percentage": 60 },
     { "name": "Munich I", "percentage": 40 }
@@ -96,6 +189,9 @@ Content-Type: application/json
   "boilTimeMin": 120,
   "targetOgPlato": 20.5,
   "targetIbu": 0,
+  "systemProfileId": "{{systemProfileId}}",
+  "sourceWaterProfileId": "{{sourceWaterProfileId}}",
+  "targetWaterProfileId": "{{targetWaterProfileId}}",
   "mashFermentables": [
     { "name": "Pale Ale Malt", "percentage": 60 },
     { "name": "Munich I", "percentage": 40 }
@@ -115,6 +211,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Calculate a recipe preview
 POST {{baseUrl}}/api/v1/recipe-calculations
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -124,6 +221,9 @@ Content-Type: application/json
     "boilTimeMin": 120,
     "targetOgPlato": 20.5,
     "targetIbu": 35,
+    "systemProfileId": "{{systemProfileId}}",
+    "sourceWaterProfileId": "{{sourceWaterProfileId}}",
+    "targetWaterProfileId": "{{targetWaterProfileId}}",
     "mashFermentables": [
       { "name": "Pale Ale Malt", "percentage": 60 },
       { "name": "Munich I", "percentage": 40 }
@@ -139,33 +239,12 @@ Content-Type: application/json
       { "ionName": "Chloride", "saltName": "Calcium chloride" },
       { "ionName": "Sulfate", "saltName": "Calcium sulfate" }
     ]
-  },
-  "context": {
-    "system": {
-      "name": "Test system",
-      "boilOffLitersPerHour": 3,
-      "trubLossLiters": 1.2
-    },
-    "mashEfficiency": 0.72,
-    "sourceWater": {
-      "name": "Source water",
-      "ions": [
-        { "ionName": "Chloride", "amountMgPerL": 6.8 },
-        { "ionName": "Sulfate", "amountMgPerL": 9.4 }
-      ]
-    },
-    "targetWater": {
-      "name": "Target water",
-      "ions": [
-        { "ionName": "Chloride", "amountMgPerL": 60 },
-        { "ionName": "Sulfate", "amountMgPerL": 50 }
-      ]
-    }
   }
 }
 
 ### Invalid calculation input returns 400 Problem Details
 POST {{baseUrl}}/api/v1/recipe-calculations
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
@@ -175,10 +254,12 @@ Content-Type: application/json
     "boilTimeMin": 120,
     "targetOgPlato": 20.5,
     "targetIbu": 35,
+    "systemProfileId": "{{systemProfileId}}",
+    "sourceWaterProfileId": "{{sourceWaterProfileId}}",
+    "targetWaterProfileId": "{{targetWaterProfileId}}",
     "mashFermentables": [],
     "boilHops": [],
     "dryHops": [],
     "saltSelections": []
-  },
-  "context": {}
+  }
 }

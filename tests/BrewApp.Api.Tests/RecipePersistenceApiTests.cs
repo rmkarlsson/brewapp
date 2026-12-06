@@ -33,6 +33,27 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
     }
 
     [Fact]
+    public async Task BrewingProfilesArePrivateToTheirOwner()
+    {
+        using var ownerClient = await CreateAuthenticatedClientAsync();
+        var profiles = await CreateProfilesAsync(ownerClient);
+
+        using var systemsResponse = await ownerClient.GetAsync("/api/v1/system-profiles");
+        using var waterResponse = await ownerClient.GetAsync(
+            $"/api/v1/water-profiles/{profiles.SourceWater}");
+        Assert.Equal(HttpStatusCode.OK, systemsResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, waterResponse.StatusCode);
+
+        using var otherClient = await CreateAuthenticatedClientAsync();
+        using var otherSystemResponse = await otherClient.GetAsync(
+            $"/api/v1/system-profiles/{profiles.System}");
+        using var otherWaterResponse = await otherClient.GetAsync(
+            $"/api/v1/water-profiles/{profiles.SourceWater}");
+        Assert.Equal(HttpStatusCode.NotFound, otherSystemResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, otherWaterResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task RegistrationPersistsTheAccountName()
     {
         var email = $"named-{Guid.NewGuid():N}@example.test";
@@ -54,9 +75,10 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
     public async Task DraftsFreezeIntoImmutableSequentialVersionsOwnedByTheUser()
     {
         using var ownerClient = await CreateAuthenticatedClientAsync();
+        var profiles = await CreateProfilesAsync(ownerClient);
         using var createResponse = await ownerClient.PostAsJsonAsync(
             "/api/v1/recipes",
-            CreateDraft("First draft"));
+            CreateDraft("First draft", profiles));
 
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         using var createdBody = await JsonDocument.ParseAsync(
@@ -82,6 +104,15 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
         Assert.Equal(
             "First draft",
             firstVersionBody.RootElement.GetProperty("recipe").GetProperty("name").GetString());
+        Assert.Equal(
+            "Test system",
+            firstVersionBody.RootElement.GetProperty("profileSnapshot")
+                .GetProperty("system").GetProperty("name").GetString());
+
+        using var updateSystemResponse = await ownerClient.PutAsJsonAsync(
+            $"/api/v1/system-profiles/{profiles.System}",
+            CreateSystemProfile("Updated system"));
+        Assert.Equal(HttpStatusCode.OK, updateSystemResponse.StatusCode);
 
         using var frozenRecipeResponse = await ownerClient.GetAsync($"/api/v1/recipes/{recipeId}");
         using var frozenRecipeBody = await JsonDocument.ParseAsync(
@@ -101,7 +132,7 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
 
         using var updateResponse = await ownerClient.PutAsJsonAsync(
             $"/api/v1/recipes/{recipeId}/draft",
-            CreateDraft("Second draft"));
+            CreateDraft("Second draft", profiles));
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
         using var updatedRecipeBody = await JsonDocument.ParseAsync(
             await updateResponse.Content.ReadAsStreamAsync());
@@ -129,17 +160,26 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
         Assert.Equal(
             "First draft",
             firstVersionReadBody.RootElement.GetProperty("recipe").GetProperty("name").GetString());
+        Assert.Equal(
+            "Test system",
+            firstVersionReadBody.RootElement.GetProperty("profileSnapshot")
+                .GetProperty("system").GetProperty("name").GetString());
 
         using var otherUserClient = await CreateAuthenticatedClientAsync();
         using var otherUserResponse = await otherUserClient.GetAsync($"/api/v1/recipes/{recipeId}");
         Assert.Equal(HttpStatusCode.NotFound, otherUserResponse.StatusCode);
+        using var foreignProfileResponse = await otherUserClient.PostAsJsonAsync(
+            "/api/v1/recipes",
+            CreateDraft("Foreign profile", profiles));
+        Assert.Equal(HttpStatusCode.BadRequest, foreignProfileResponse.StatusCode);
     }
 
     [Fact]
     public async Task InvalidMaltPercentagesCannotBeSaved()
     {
         using var client = await CreateAuthenticatedClientAsync();
-        var invalidDraft = CreateDraft("Invalid malt shares");
+        var profiles = await CreateProfilesAsync(client);
+        var invalidDraft = CreateDraft("Invalid malt shares", profiles);
         invalidDraft["mashFermentables"]![0]!["percentage"] = 90;
 
         using var response = await client.PostAsJsonAsync("/api/v1/recipes", invalidDraft);
@@ -151,7 +191,8 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
     public async Task RecipesCannotReferenceIngredientsOutsideTheSharedCatalog()
     {
         using var client = await CreateAuthenticatedClientAsync();
-        var draft = CreateDraft("Unknown ingredient");
+        var profiles = await CreateProfilesAsync(client);
+        var draft = CreateDraft("Unknown ingredient", profiles);
         draft["mashFermentables"]![0]!["name"] = "Not in catalog";
 
         using var response = await client.PostAsJsonAsync("/api/v1/recipes", draft);
@@ -251,7 +292,7 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
         return client;
     }
 
-    private static JsonObject CreateDraft(string name) =>
+    private static JsonObject CreateDraft(string name, ProfileIds profiles) =>
         new()
         {
             ["name"] = name,
@@ -259,10 +300,66 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
             ["boilTimeMin"] = 60,
             ["targetOgPlato"] = 12,
             ["targetIbu"] = 0,
+            ["systemProfileId"] = profiles.System,
+            ["sourceWaterProfileId"] = profiles.SourceWater,
+            ["targetWaterProfileId"] = profiles.TargetWater,
             ["mashFermentables"] = new JsonArray(
                 new JsonObject { ["name"] = "Pale Ale Malt", ["percentage"] = 100 }),
             ["boilHops"] = new JsonArray(),
             ["dryHops"] = new JsonArray(),
             ["saltSelections"] = new JsonArray()
         };
+
+    private static async Task<ProfileIds> CreateProfilesAsync(HttpClient client)
+    {
+        using var systemResponse = await client.PostAsJsonAsync(
+            "/api/v1/system-profiles",
+            CreateSystemProfile("Test system"));
+        Assert.Equal(HttpStatusCode.Created, systemResponse.StatusCode);
+        using var systemBody = await JsonDocument.ParseAsync(
+            await systemResponse.Content.ReadAsStreamAsync());
+        var systemId = systemBody.RootElement.GetProperty("id").GetGuid();
+
+        using var sourceWaterResponse = await client.PostAsJsonAsync(
+            "/api/v1/water-profiles",
+            CreateWaterProfile("Source water", 6.8m, 9.4m));
+        Assert.Equal(HttpStatusCode.Created, sourceWaterResponse.StatusCode);
+        using var sourceWaterBody = await JsonDocument.ParseAsync(
+            await sourceWaterResponse.Content.ReadAsStreamAsync());
+        var sourceWaterId = sourceWaterBody.RootElement.GetProperty("id").GetGuid();
+
+        using var targetWaterResponse = await client.PostAsJsonAsync(
+            "/api/v1/water-profiles",
+            CreateWaterProfile("Target water", 60m, 50m));
+        Assert.Equal(HttpStatusCode.Created, targetWaterResponse.StatusCode);
+        using var targetWaterBody = await JsonDocument.ParseAsync(
+            await targetWaterResponse.Content.ReadAsStreamAsync());
+        var targetWaterId = targetWaterBody.RootElement.GetProperty("id").GetGuid();
+
+        return new ProfileIds(systemId, sourceWaterId, targetWaterId);
+    }
+
+    private static object CreateSystemProfile(string name) => new
+    {
+        name,
+        minMashVolumeL = 10m,
+        maxGrainPerMashKg = 2.6m,
+        boilOffLitersPerHour = 3m,
+        trubLossLiters = 1.2m,
+        mashEfficiency = 0.72m,
+        boilerDiameterMm = 348m,
+        systemWeightKg = 15m
+    };
+
+    private static object CreateWaterProfile(string name, decimal chloride, decimal sulfate) => new
+    {
+        name,
+        ions = new[]
+        {
+            new { ionName = "Chloride", amountMgPerL = chloride },
+            new { ionName = "Sulfate", amountMgPerL = sulfate }
+        }
+    };
+
+    private sealed record ProfileIds(Guid System, Guid SourceWater, Guid TargetWater);
 }

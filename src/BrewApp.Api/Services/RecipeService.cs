@@ -27,6 +27,55 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         return recipes.Select(ToResponse).ToArray();
     }
 
+    private async Task<SelectedProfiles?> LoadProfileSelectionAsync(
+        Guid? systemProfileId,
+        Guid? sourceWaterProfileId,
+        Guid? targetWaterProfileId,
+        string ownerId,
+        bool allowMissing,
+        CancellationToken cancellationToken)
+    {
+        if (systemProfileId is null && sourceWaterProfileId is null && targetWaterProfileId is null)
+        {
+            if (allowMissing)
+            {
+                return null;
+            }
+
+            throw new ArgumentException("System and water profiles must be selected.");
+        }
+
+        if (systemProfileId is null || sourceWaterProfileId is null || targetWaterProfileId is null)
+        {
+            throw new ArgumentException("System, source water and target water profiles must all be selected.");
+        }
+
+        var system = await dbContext.SystemProfiles.SingleOrDefaultAsync(
+            profile => profile.Id == systemProfileId && profile.OwnerId == ownerId,
+            cancellationToken);
+        var sourceWater = await dbContext.WaterProfiles.SingleOrDefaultAsync(
+            profile => profile.Id == sourceWaterProfileId && profile.OwnerId == ownerId,
+            cancellationToken);
+        var targetWater = await dbContext.WaterProfiles.SingleOrDefaultAsync(
+            profile => profile.Id == targetWaterProfileId && profile.OwnerId == ownerId,
+            cancellationToken);
+
+        if (system is null || sourceWater is null || targetWater is null)
+        {
+            throw new ArgumentException("Selected profiles were not found for the current user.");
+        }
+
+        return new SelectedProfiles(system, sourceWater, targetWater);
+    }
+
+    private static string SerializeProfileSnapshot(SelectedProfiles profiles) =>
+        JsonSerializer.Serialize(
+            new RecipeProfileSnapshotResponse(
+                BrewingProfileMappings.ToSnapshot(profiles.System),
+                BrewingProfileMappings.ToSnapshot(profiles.SourceWater),
+                BrewingProfileMappings.ToSnapshot(profiles.TargetWater)),
+            JsonOptions);
+
     public async Task<RecipeResponse?> GetAsync(
         Guid recipeId,
         string ownerId,
@@ -49,6 +98,14 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
     {
         ValidateDraft(draft);
         await ValidateCatalogReferencesAsync(draft, cancellationToken);
+        var profiles = await LoadProfileSelectionAsync(
+            draft.SystemProfileId,
+            draft.SourceWaterProfileId,
+            draft.TargetWaterProfileId,
+            ownerId,
+            allowMissing: false,
+            cancellationToken)
+            ?? throw new InvalidOperationException("Validated profile selection was unexpectedly missing.");
 
         var now = DateTimeOffset.UtcNow;
         var recipe = new RecipeEntity
@@ -57,6 +114,9 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             OwnerId = ownerId,
             Name = draft.Name,
             DraftJson = Serialize(draft),
+            SystemProfileId = profiles.System.Id,
+            SourceWaterProfileId = profiles.SourceWater.Id,
+            TargetWaterProfileId = profiles.TargetWater.Id,
             CreatedAt = now,
             UpdatedAt = now,
             Revision = 1
@@ -88,9 +148,20 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         }
 
         await ValidateCatalogReferencesAsync(draft, cancellationToken);
+        var profiles = await LoadProfileSelectionAsync(
+            draft.SystemProfileId,
+            draft.SourceWaterProfileId,
+            draft.TargetWaterProfileId,
+            ownerId,
+            allowMissing: false,
+            cancellationToken)
+            ?? throw new InvalidOperationException("Validated profile selection was unexpectedly missing.");
 
         recipe.Name = draft.Name;
         recipe.DraftJson = Serialize(draft);
+        recipe.SystemProfileId = profiles.System.Id;
+        recipe.SourceWaterProfileId = profiles.SourceWater.Id;
+        recipe.TargetWaterProfileId = profiles.TargetWater.Id;
         recipe.UpdatedAt = DateTimeOffset.UtcNow;
         recipe.Revision++;
 
@@ -136,6 +207,13 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         var draft = Deserialize(recipe.DraftJson);
         ValidateDraft(draft);
         await ValidateCatalogReferencesAsync(draft, cancellationToken);
+        var profiles = await LoadProfileSelectionAsync(
+            recipe.SystemProfileId,
+            recipe.SourceWaterProfileId,
+            recipe.TargetWaterProfileId,
+            ownerId,
+            allowMissing: true,
+            cancellationToken);
         var versionNumber = recipe.Versions.Count == 0
             ? 1
             : recipe.Versions.Max(version => version.VersionNumber) + 1;
@@ -146,6 +224,9 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             RecipeId = recipe.Id,
             VersionNumber = versionNumber,
             SnapshotJson = recipe.DraftJson,
+            CalculationProfileSnapshotJson = profiles is null
+                ? null
+                : SerializeProfileSnapshot(profiles),
             FrozenAt = frozenAt
         };
 
@@ -202,7 +283,14 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
 
     private static RecipeResponse ToResponse(RecipeEntity recipe)
     {
-        var draft = recipe.DraftJson is null ? null : ToResponse(Deserialize(recipe.DraftJson));
+        var draft = recipe.DraftJson is null
+            ? null
+            : ToResponse(Deserialize(recipe.DraftJson) with
+            {
+                SystemProfileId = recipe.SystemProfileId,
+                SourceWaterProfileId = recipe.SourceWaterProfileId,
+                TargetWaterProfileId = recipe.TargetWaterProfileId
+            });
 
         return new RecipeResponse(
             recipe.Id,
@@ -221,7 +309,13 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             version.RecipeId,
             version.VersionNumber,
             version.FrozenAt,
-            ToResponse(Deserialize(version.SnapshotJson)));
+            ToResponse(Deserialize(version.SnapshotJson)),
+            version.CalculationProfileSnapshotJson is null
+                ? null
+                : JsonSerializer.Deserialize<RecipeProfileSnapshotResponse>(
+                    version.CalculationProfileSnapshotJson,
+                    JsonOptions)
+                ?? throw new InvalidDataException("A stored profile snapshot could not be deserialized."));
 
     private static RecipeDraftResponse ToResponse(RecipeDraftRequest draft) =>
         new(
@@ -230,6 +324,9 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             draft.BoilTimeMin,
             draft.TargetOgPlato,
             draft.TargetIbu,
+            draft.SystemProfileId,
+            draft.SourceWaterProfileId,
+            draft.TargetWaterProfileId,
             draft.MashFermentables
                 .Select(malt => new MaltShareResponse(malt.Name, malt.Percentage))
                 .ToArray(),
@@ -325,4 +422,9 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
 
     private static bool IsVersionNumberConflict(PostgresException exception) =>
         exception.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure;
+
+    private sealed record SelectedProfiles(
+        SystemProfileEntity System,
+        WaterProfileEntity SourceWater,
+        WaterProfileEntity TargetWater);
 }

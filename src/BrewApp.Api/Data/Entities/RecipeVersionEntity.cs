@@ -10,6 +10,8 @@ internal sealed class RecipeVersionEntity
 
     public string SnapshotJson { get; set; } = string.Empty;
 
+    public string? CalculationProfileSnapshotJson { get; set; }
+
     public DateTimeOffset FrozenAt { get; set; }
 
     public RecipeEntity Recipe { get; set; } = null!;

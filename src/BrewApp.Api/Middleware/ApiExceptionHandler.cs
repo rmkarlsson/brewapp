@@ -19,6 +19,7 @@ internal sealed class ApiExceptionHandler(
             InvalidOperationException => (StatusCodes.Status422UnprocessableEntity, "Calculation cannot be completed"),
             RecipeConflictException => (StatusCodes.Status409Conflict, "Recipe conflict"),
             CatalogConflictException => (StatusCodes.Status409Conflict, "Catalog conflict"),
+            ProfileConflictException => (StatusCodes.Status409Conflict, "Profile conflict"),
             _ => (0, string.Empty)
         };
 

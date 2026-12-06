@@ -17,6 +17,10 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
 
     internal DbSet<HopEntity> Hops => Set<HopEntity>();
 
+    internal DbSet<SystemProfileEntity> SystemProfiles => Set<SystemProfileEntity>();
+
+    internal DbSet<WaterProfileEntity> WaterProfiles => Set<WaterProfileEntity>();
+
     /// <summary>Configures recipe ownership and immutable version storage.</summary>
     /// <param name="builder">The model builder used to configure database mappings.</param>
     protected override void OnModelCreating(ModelBuilder builder)
@@ -34,12 +38,28 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
                 .WithMany()
                 .HasForeignKey(recipe => recipe.OwnerId)
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(recipe => recipe.SystemProfile)
+                .WithMany()
+                .HasForeignKey(recipe => recipe.SystemProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(recipe => recipe.SourceWaterProfile)
+                .WithMany()
+                .HasForeignKey(recipe => recipe.SourceWaterProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(recipe => recipe.TargetWaterProfile)
+                .WithMany()
+                .HasForeignKey(recipe => recipe.TargetWaterProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(recipe => recipe.SystemProfileId);
+            entity.HasIndex(recipe => recipe.SourceWaterProfileId);
+            entity.HasIndex(recipe => recipe.TargetWaterProfileId);
         });
 
         builder.Entity<RecipeVersionEntity>(entity =>
         {
             entity.HasKey(version => version.Id);
             entity.Property(version => version.SnapshotJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(version => version.CalculationProfileSnapshotJson).HasColumnType("jsonb");
             entity.HasIndex(version => new { version.RecipeId, version.VersionNumber }).IsUnique();
             entity.HasOne(version => version.Recipe)
                 .WithMany(recipe => recipe.Versions)
@@ -76,6 +96,46 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
                 "CK_Hops_AlphaAcidFraction",
                 "CAST(\"AlphaAcidFraction\" AS REAL) > 0 AND CAST(\"AlphaAcidFraction\" AS REAL) <= 1"));
             entity.HasData(HopSeeds.All);
+        });
+
+        builder.Entity<SystemProfileEntity>(entity =>
+        {
+            entity.HasKey(profile => profile.Id);
+            entity.Property(profile => profile.Name).HasMaxLength(200).IsRequired();
+            entity.Property(profile => profile.NormalizedName).HasMaxLength(200).IsRequired();
+            entity.HasIndex(profile => new { profile.OwnerId, profile.NormalizedName }).IsUnique();
+            entity.HasOne(profile => profile.Owner)
+                .WithMany()
+                .HasForeignKey(profile => profile.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_SystemProfiles_MashVolumes",
+                    "CAST(\"MinMashVolumeL\" AS REAL) > 0 AND CAST(\"MaxGrainPerMashKg\" AS REAL) > 0");
+                table.HasCheckConstraint(
+                    "CK_SystemProfiles_MashEfficiency",
+                    "CAST(\"MashEfficiency\" AS REAL) > 0 AND CAST(\"MashEfficiency\" AS REAL) <= 1");
+                table.HasCheckConstraint(
+                    "CK_SystemProfiles_NonNegativeLosses",
+                    "CAST(\"BoilOffLitersPerHour\" AS REAL) >= 0 AND CAST(\"TrubLossLiters\" AS REAL) >= 0");
+                table.HasCheckConstraint(
+                    "CK_SystemProfiles_Dimensions",
+                    "CAST(\"BoilerDiameterMm\" AS REAL) > 0 AND CAST(\"SystemWeightKg\" AS REAL) > 0");
+            });
+        });
+
+        builder.Entity<WaterProfileEntity>(entity =>
+        {
+            entity.HasKey(profile => profile.Id);
+            entity.Property(profile => profile.Name).HasMaxLength(200).IsRequired();
+            entity.Property(profile => profile.NormalizedName).HasMaxLength(200).IsRequired();
+            entity.Property(profile => profile.IonsJson).HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(profile => new { profile.OwnerId, profile.NormalizedName }).IsUnique();
+            entity.HasOne(profile => profile.Owner)
+                .WithMany()
+                .HasForeignKey(profile => profile.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -19,7 +19,8 @@ public sealed record RecipeVersionResponse(
     Guid RecipeId,
     int VersionNumber,
     DateTimeOffset FrozenAt,
-    RecipeDraftResponse Recipe);
+    RecipeDraftResponse Recipe,
+    RecipeProfileSnapshotResponse? ProfileSnapshot);
 
 /// <summary>Editable recipe values, stored as ingredient shares and targets.</summary>
 public sealed record RecipeDraftResponse(
@@ -28,6 +29,9 @@ public sealed record RecipeDraftResponse(
     decimal BoilTimeMin,
     decimal TargetOgPlato,
     decimal TargetIbu,
+    Guid? SystemProfileId,
+    Guid? SourceWaterProfileId,
+    Guid? TargetWaterProfileId,
     IReadOnlyList<MaltShareResponse> MashFermentables,
     IReadOnlyList<BoilHopShareResponse> BoilHops,
     IReadOnlyList<RecipeDryHopResponse> DryHops,

@@ -22,63 +22,6 @@ namespace BrewApp.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("BrewApp.Api.Data.Entities.FermentableEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-                    b.Property<decimal>("ColorEbc").HasColumnType("numeric");
-                    b.Property<decimal>("ExtractPercent").HasColumnType("numeric");
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-                    b.Property<string>("NormalizedName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-                    b.HasKey("Id");
-                    b.HasIndex("NormalizedName").IsUnique();
-                    b.ToTable("Fermentables", t =>
-                        {
-                            t.HasCheckConstraint(
-                                "CK_Fermentables_ColorEbc",
-                                "CAST(\"ColorEbc\" AS REAL) >= 0");
-                            t.HasCheckConstraint(
-                                "CK_Fermentables_ExtractPercent",
-                                "CAST(\"ExtractPercent\" AS REAL) > 0 AND CAST(\"ExtractPercent\" AS REAL) <= 1");
-                        });
-                    b.HasData(FermentableSeeds.All);
-                });
-
-            modelBuilder.Entity("BrewApp.Api.Data.Entities.HopEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-                    b.Property<decimal>("AlphaAcidFraction").HasColumnType("numeric");
-                    b.Property<string>("Comment")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-                    b.Property<string>("NormalizedName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-                    b.HasKey("Id");
-                    b.HasIndex("NormalizedName").IsUnique();
-                    b.ToTable("Hops", t =>
-                        {
-                            t.HasCheckConstraint(
-                                "CK_Hops_AlphaAcidFraction",
-                                "CAST(\"AlphaAcidFraction\" AS REAL) > 0 AND CAST(\"AlphaAcidFraction\" AS REAL) <= 1");
-                        });
-                    b.HasData(HopSeeds.All);
-                });
-
             modelBuilder.Entity("BrewApp.Api.Data.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -147,6 +90,279 @@ namespace BrewApp.Api.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.FermentableEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("ColorEbc")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("ExtractPercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("Fermentables", t =>
+                        {
+                            t.HasCheckConstraint("CK_Fermentables_ColorEbc", "CAST(\"ColorEbc\" AS REAL) >= 0");
+
+                            t.HasCheckConstraint("CK_Fermentables_ExtractPercent", "CAST(\"ExtractPercent\" AS REAL) > 0 AND CAST(\"ExtractPercent\" AS REAL) <= 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000001"),
+                            ColorEbc = 6m,
+                            ExtractPercent = 0.80m,
+                            Name = "Pale Ale Malt",
+                            NormalizedName = "PALE ALE MALT"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000002"),
+                            ColorEbc = 3m,
+                            ExtractPercent = 0.80m,
+                            Name = "Best a-xl",
+                            NormalizedName = "BEST A-XL"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000003"),
+                            ColorEbc = 150m,
+                            ExtractPercent = 0.73m,
+                            Name = "Caramunich 3",
+                            NormalizedName = "CARAMUNICH 3"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000004"),
+                            ColorEbc = 130m,
+                            ExtractPercent = 0.70m,
+                            Name = "Simpson T50",
+                            NormalizedName = "SIMPSON T50"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000005"),
+                            ColorEbc = 240m,
+                            ExtractPercent = 0.71m,
+                            Name = "Crisp 240",
+                            NormalizedName = "CRISP 240"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000006"),
+                            ColorEbc = 120m,
+                            ExtractPercent = 0.73m,
+                            Name = "Caramunich 2",
+                            NormalizedName = "CARAMUNICH 2"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000007"),
+                            ColorEbc = 4m,
+                            ExtractPercent = 0.72m,
+                            Name = "Carapils",
+                            NormalizedName = "CARAPILS"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000008"),
+                            ColorEbc = 15m,
+                            ExtractPercent = 0.78m,
+                            Name = "Munich I",
+                            NormalizedName = "MUNICH I"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000009"),
+                            ColorEbc = 22m,
+                            ExtractPercent = 0.78m,
+                            Name = "Munich II",
+                            NormalizedName = "MUNICH II"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000010"),
+                            ColorEbc = 1150m,
+                            ExtractPercent = 0.72m,
+                            Name = "Carafa special 2",
+                            NormalizedName = "CARAFA SPECIAL 2"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000011"),
+                            ColorEbc = 450m,
+                            ExtractPercent = 0.69m,
+                            Name = "Brunmalt",
+                            NormalizedName = "BRUNMALT"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000012"),
+                            ColorEbc = 150m,
+                            ExtractPercent = 0.69m,
+                            Name = "Brunmalt Crisp",
+                            NormalizedName = "BRUNMALT CRISP"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000013"),
+                            ColorEbc = 80m,
+                            ExtractPercent = 0.74m,
+                            Name = "Amber malt",
+                            NormalizedName = "AMBER MALT"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000014"),
+                            ColorEbc = 580m,
+                            ExtractPercent = 0.72m,
+                            Name = "Low color chocolate malt",
+                            NormalizedName = "LOW COLOR CHOCOLATE MALT"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000015"),
+                            ColorEbc = 3m,
+                            ExtractPercent = 0.78m,
+                            Name = "Wheat malt",
+                            NormalizedName = "WHEAT MALT"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000016"),
+                            ColorEbc = 3m,
+                            ExtractPercent = 0.73m,
+                            Name = "Unmalted wheat",
+                            NormalizedName = "UNMALTED WHEAT"
+                        },
+                        new
+                        {
+                            Id = new Guid("10000000-0000-0000-0000-000000000017"),
+                            ColorEbc = 0m,
+                            ExtractPercent = 1.0m,
+                            Name = "Socker",
+                            NormalizedName = "SOCKER"
+                        });
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.HopEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AlphaAcidFraction")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("Hops", t =>
+                        {
+                            t.HasCheckConstraint("CK_Hops_AlphaAcidFraction", "CAST(\"AlphaAcidFraction\" AS REAL) > 0 AND CAST(\"AlphaAcidFraction\" AS REAL) <= 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000001"),
+                            AlphaAcidFraction = 0.065m,
+                            Name = "Cascade",
+                            NormalizedName = "CASCADE"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000002"),
+                            AlphaAcidFraction = 0.10m,
+                            Name = "Centennial",
+                            NormalizedName = "CENTENNIAL"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000003"),
+                            AlphaAcidFraction = 0.04m,
+                            Name = "East Kent golding",
+                            NormalizedName = "EAST KENT GOLDING"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000004"),
+                            AlphaAcidFraction = 0.035m,
+                            Name = "Saaz",
+                            NormalizedName = "SAAZ"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000005"),
+                            AlphaAcidFraction = 0.02m,
+                            Comment = "Oxiderade humlekottar har kraftigt reducerat alfasyra-innehåll",
+                            Name = "Mandarina bavaria, oxidized",
+                            NormalizedName = "MANDARINA BAVARIA, OXIDIZED"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000006"),
+                            AlphaAcidFraction = 0.17m,
+                            Name = "Magnum",
+                            NormalizedName = "MAGNUM"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000007"),
+                            AlphaAcidFraction = 0.12m,
+                            Name = "Idaho 7",
+                            NormalizedName = "IDAHO 7"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000008"),
+                            AlphaAcidFraction = 0.132m,
+                            Name = "Simco",
+                            NormalizedName = "SIMCO"
+                        },
+                        new
+                        {
+                            Id = new Guid("20000000-0000-0000-0000-000000000009"),
+                            AlphaAcidFraction = 0.032m,
+                            Name = "Styrian golding",
+                            NormalizedName = "STYRIAN GOLDING"
+                        });
+                });
+
             modelBuilder.Entity("BrewApp.Api.Data.Entities.RecipeEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -172,12 +388,27 @@ namespace BrewApp.Api.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SourceWaterProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SystemProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TargetWaterProfileId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("SourceWaterProfileId");
+
+                    b.HasIndex("SystemProfileId");
+
+                    b.HasIndex("TargetWaterProfileId");
 
                     b.ToTable("Recipes");
                 });
@@ -187,6 +418,9 @@ namespace BrewApp.Api.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CalculationProfileSnapshotJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<DateTimeOffset>("FrozenAt")
                         .HasColumnType("timestamp with time zone");
@@ -207,6 +441,108 @@ namespace BrewApp.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("RecipeVersions");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.SystemProfileEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("BoilOffLitersPerHour")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("BoilerDiameterMm")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("MashEfficiency")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("MaxGrainPerMashKg")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("MinMashVolumeL")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("SystemWeightKg")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TrubLossLiters")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("SystemProfiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_SystemProfiles_Dimensions", "CAST(\"BoilerDiameterMm\" AS REAL) > 0 AND CAST(\"SystemWeightKg\" AS REAL) > 0");
+
+                            t.HasCheckConstraint("CK_SystemProfiles_MashEfficiency", "CAST(\"MashEfficiency\" AS REAL) > 0 AND CAST(\"MashEfficiency\" AS REAL) <= 1");
+
+                            t.HasCheckConstraint("CK_SystemProfiles_MashVolumes", "CAST(\"MinMashVolumeL\" AS REAL) > 0 AND CAST(\"MaxGrainPerMashKg\" AS REAL) > 0");
+
+                            t.HasCheckConstraint("CK_SystemProfiles_NonNegativeLosses", "CAST(\"BoilOffLitersPerHour\" AS REAL) >= 0 AND CAST(\"TrubLossLiters\" AS REAL) >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.WaterProfileEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IonsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("WaterProfiles");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -349,7 +685,28 @@ namespace BrewApp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("BrewApp.Api.Data.Entities.WaterProfileEntity", "SourceWaterProfile")
+                        .WithMany()
+                        .HasForeignKey("SourceWaterProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BrewApp.Api.Data.Entities.SystemProfileEntity", "SystemProfile")
+                        .WithMany()
+                        .HasForeignKey("SystemProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BrewApp.Api.Data.Entities.WaterProfileEntity", "TargetWaterProfile")
+                        .WithMany()
+                        .HasForeignKey("TargetWaterProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Owner");
+
+                    b.Navigation("SourceWaterProfile");
+
+                    b.Navigation("SystemProfile");
+
+                    b.Navigation("TargetWaterProfile");
                 });
 
             modelBuilder.Entity("BrewApp.Api.Data.Entities.RecipeVersionEntity", b =>
@@ -361,6 +718,28 @@ namespace BrewApp.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Recipe");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.SystemProfileEntity", b =>
+                {
+                    b.HasOne("BrewApp.Api.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.WaterProfileEntity", b =>
+                {
+                    b.HasOne("BrewApp.Api.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
