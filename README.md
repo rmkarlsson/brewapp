@@ -47,6 +47,8 @@ Platform requirement: The application must run on Linux (Ubuntu).
 Development environment: Use a Docker Dev Container so the .NET SDK and development tools do not need to be installed on each host machine.
 Architecture requirement: Keep calculation logic in small, single-purpose classes with clear interfaces; the application entry point and controllers should only orchestrate.
 Testing requirement: Core calculation logic and business rules must have unit tests.
+Recipe validation: Malt percentages must sum to exactly 100%; the Denny Conn example currently totals 100.5% and must be corrected before it is valid.
+Initial calculation behavior: `batch_size_l` is the target volume into the fermenter. The volume calculator adds trub loss and boil-off to work back to pre-boil volume and gravity. The malt calculator iterates until grain absorption is accounted for and the total malt amount changes by no more than 0.1 kg. It interprets percentages as shares of total grain weight, uses catalog extract potentials and a mash-efficiency estimate supplied from outside the calculator, and currently uses 0.8 L/kg grain absorption from the existing Python calculation.
 Recipe versioning: Drafts are editable. Explicitly freezing a draft assigns the next sequential integer version (1, 2, ...); frozen versions are immutable. Freezing does not require a brew. Later edits create a new draft, and each brew session references a frozen version.
 Brew history: A committed recipe version can have multiple brew sessions, each with its own measurements. Multiple tasting notes can be recorded for a brew session; the session links them to the recipe version used.
 
