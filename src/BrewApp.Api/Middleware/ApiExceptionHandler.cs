@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using BrewApp.Api.Services;
 
 namespace BrewApp.Api.Middleware;
 
-internal sealed class CalculationExceptionHandler(
-    ILogger<CalculationExceptionHandler> logger) : IExceptionHandler
+internal sealed class ApiExceptionHandler(
+    ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -14,8 +15,9 @@ internal sealed class CalculationExceptionHandler(
         var (statusCode, title) = exception switch
         {
             BadHttpRequestException => (StatusCodes.Status400BadRequest, "Invalid request"),
-            ArgumentException => (StatusCodes.Status400BadRequest, "Invalid calculation input"),
+            ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
             InvalidOperationException => (StatusCodes.Status422UnprocessableEntity, "Calculation cannot be completed"),
+            RecipeConflictException => (StatusCodes.Status409Conflict, "Recipe conflict"),
             _ => (0, string.Empty)
         };
 
@@ -24,7 +26,7 @@ internal sealed class CalculationExceptionHandler(
             return false;
         }
 
-        logger.LogWarning(exception, "Recipe calculation rejected: {Title}", title);
+        logger.LogWarning(exception, "Request rejected: {Title}", title);
 
         httpContext.Response.StatusCode = statusCode;
         await httpContext.Response.WriteAsJsonAsync(new ProblemDetails

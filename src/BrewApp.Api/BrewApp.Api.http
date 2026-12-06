@@ -1,4 +1,81 @@
-@baseUrl = http://localhost:5000
+@baseUrl = http://localhost:5077
+@accessToken = paste-access-token-here
+@recipeId = paste-recipe-id-here
+
+### Register a user
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "name": "Test brewer",
+  "email": "brewer@example.test",
+  "password": "Brewing!12345"
+}
+
+### Log in and copy the returned accessToken into @accessToken
+POST {{baseUrl}}/api/v1/identity/login
+Content-Type: application/json
+
+{
+  "email": "brewer@example.test",
+  "password": "Brewing!12345"
+}
+
+### List the current user's recipes
+GET {{baseUrl}}/api/v1/recipes
+Authorization: Bearer {{accessToken}}
+
+### Create a recipe draft
+POST {{baseUrl}}/api/v1/recipes
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Test porter",
+  "batchSizeL": 9.2,
+  "boilTimeMin": 120,
+  "targetOgPlato": 20.5,
+  "targetIbu": 0,
+  "mashFermentables": [
+    { "name": "Pale malt", "percentage": 60 },
+    { "name": "Munich malt", "percentage": 40 }
+  ],
+  "boilHops": [],
+  "dryHops": [],
+  "saltSelections": []
+}
+
+### Get a recipe and its version history
+GET {{baseUrl}}/api/v1/recipes/{{recipeId}}
+Authorization: Bearer {{accessToken}}
+
+### Update the draft or create a new draft after freezing
+PUT {{baseUrl}}/api/v1/recipes/{{recipeId}}/draft
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Test porter v2",
+  "batchSizeL": 9.2,
+  "boilTimeMin": 120,
+  "targetOgPlato": 20.5,
+  "targetIbu": 0,
+  "mashFermentables": [
+    { "name": "Pale malt", "percentage": 60 },
+    { "name": "Munich malt", "percentage": 40 }
+  ],
+  "boilHops": [],
+  "dryHops": [],
+  "saltSelections": []
+}
+
+### Freeze the current draft as the next immutable recipe version
+POST {{baseUrl}}/api/v1/recipes/{{recipeId}}/freeze
+Authorization: Bearer {{accessToken}}
+
+### Get a frozen recipe version
+GET {{baseUrl}}/api/v1/recipes/{{recipeId}}/versions/1
+Authorization: Bearer {{accessToken}}
 
 ### Calculate a recipe preview
 POST {{baseUrl}}/api/v1/recipe-calculations

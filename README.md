@@ -124,5 +124,19 @@ A2. Save aroma notes
 A3. Save tasting notes
 A4. Save notes for changes to next batch
 
+## API and persistence
+
+The API registers named accounts at `POST /api/v1/auth/register` and uses ASP.NET Core Identity API endpoints under `/api/v1/identity` for bearer-token login. Recipe routes require authentication and only return or modify recipes owned by the signed-in user.
+
+- `POST /api/v1/recipes` creates an editable draft.
+- `GET /api/v1/recipes` and `GET /api/v1/recipes/{id}` read the user's recipes.
+- `PUT /api/v1/recipes/{id}/draft` updates a draft or starts a new one after a freeze.
+- `POST /api/v1/recipes/{id}/freeze` assigns the next sequential version and stores an immutable snapshot.
+- `GET /api/v1/recipes/{id}/versions/{version}` reads a frozen snapshot.
+
+Drafts and frozen snapshots store ingredient shares and recipe targets as JSONB; calculated quantities are not persisted. The API applies EF Core migrations when it starts. In the Dev Container, run the API from `/workspaces` with `dotnet run --project src/BrewApp.Api`; `src/BrewApp.Api/BrewApp.Api.http` contains example authentication and recipe requests. Run all tests with `dotnet test BrewApp.sln`.
+
+Identity data-protection keys are container-local in development, so rebuilding the container invalidates issued tokens. A production deployment must persist and protect these keys.
+
 
 
