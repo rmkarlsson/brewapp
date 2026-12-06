@@ -15,7 +15,10 @@ public sealed class RecipeVolumeCalculatorTests
             120m,
             20.5m,
             35m,
-            [new MaltShare("Pale malt", 100m)]);
+            [new MaltShare("Pale malt", 100m)],
+            [new BoilHopShare("Magnum", 100m, 60m)],
+            [],
+            []);
         var system = new SystemProfile("Test system", 3m, 1.2m);
 
         var plan = new RecipeVolumeCalculator().Calculate(recipe, system);
@@ -36,7 +39,10 @@ public sealed class RecipeVolumeCalculatorTests
             60m,
             12m,
             20m,
-            [new MaltShare("Pale malt", 100m)]);
+            [new MaltShare("Pale malt", 100m)],
+            [new BoilHopShare("Magnum", 100m, 60m)],
+            [],
+            []);
         var system = new SystemProfile("Test system", 2m, 1m);
 
         Assert.Throws<ArgumentOutOfRangeException>(

@@ -91,7 +91,7 @@ public sealed class MaltBillCalculator : IMaltBillCalculator
             $"Malt bill calculation did not converge within {MaximumIterations} iterations.");
     }
 
-    private static MaltBillPlan CreatePlan(
+    private MaltBillPlan CreatePlan(
         decimal totalMaltKg,
         IReadOnlyCollection<MaltBillInput> malts)
     {
@@ -102,6 +102,9 @@ public sealed class MaltBillCalculator : IMaltBillCalculator
                 totalMaltKg * malt.Percentage / 100m))
             .ToArray();
 
-        return new MaltBillPlan(totalMaltKg, items);
+        return new MaltBillPlan(
+            totalMaltKg,
+            totalMaltKg * _grainAbsorptionLitersPerKg,
+            items);
     }
 }

@@ -6,4 +6,7 @@ public sealed record RecipeDraft(
     decimal BoilTimeMin,
     decimal TargetOgPlato,
     decimal TargetIbu,
-    IReadOnlyList<MaltShare> MashFermentables);
+    IReadOnlyList<MaltShare> MashFermentables,
+    IReadOnlyList<BoilHopShare> BoilHops,
+    IReadOnlyList<DryHopAddition> DryHops,
+    IReadOnlyList<SaltSelection> SaltSelections);
