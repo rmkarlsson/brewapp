@@ -13,12 +13,12 @@ internal static class RecipeCalculationEndpoints
 
         group.MapPost(
                 "",
-                (RecipeCalculationRequest request,
+                async (
+                    RecipeCalculationRequest request,
                     IRecipeCalculationService service,
                     CancellationToken cancellationToken) =>
                 {
-                    var response = service.Calculate(request, cancellationToken);
-                    return TypedResults.Ok(response);
+                    return TypedResults.Ok(await service.CalculateAsync(request, cancellationToken));
                 })
             .WithName("CalculateRecipe")
             .WithSummary("Preview calculated recipe quantities")

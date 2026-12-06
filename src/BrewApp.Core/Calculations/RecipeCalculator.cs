@@ -19,7 +19,6 @@ public sealed class RecipeCalculator(
         ArgumentNullException.ThrowIfNull(context.HopCatalog);
         ArgumentNullException.ThrowIfNull(context.SourceWater);
         ArgumentNullException.ThrowIfNull(context.TargetWater);
-        ArgumentNullException.ThrowIfNull(context.SaltCatalog);
         ArgumentNullException.ThrowIfNull(recipe.BoilHops);
         ArgumentNullException.ThrowIfNull(recipe.DryHops);
         ArgumentNullException.ThrowIfNull(recipe.SaltSelections);
@@ -144,7 +143,6 @@ public sealed class RecipeCalculator(
             context.SourceWater,
             context.TargetWater,
             recipe.SaltSelections,
-            context.SaltCatalog,
             water.TotalWaterL);
 
         return new BrewPlan(volumes, maltBill, boilHops, dryHops, water, saltAdditions);

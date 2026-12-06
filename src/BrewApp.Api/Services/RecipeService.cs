@@ -48,6 +48,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         CancellationToken cancellationToken)
     {
         ValidateDraft(draft);
+        await ValidateCatalogReferencesAsync(draft, cancellationToken);
 
         var now = DateTimeOffset.UtcNow;
         var recipe = new RecipeEntity
@@ -85,6 +86,8 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         {
             return null;
         }
+
+        await ValidateCatalogReferencesAsync(draft, cancellationToken);
 
         recipe.Name = draft.Name;
         recipe.DraftJson = Serialize(draft);
@@ -132,6 +135,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
 
         var draft = Deserialize(recipe.DraftJson);
         ValidateDraft(draft);
+        await ValidateCatalogReferencesAsync(draft, cancellationToken);
         var versionNumber = recipe.Versions.Count == 0
             ? 1
             : recipe.Versions.Max(version => version.VersionNumber) + 1;
@@ -266,6 +270,44 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         {
             throw new ArgumentException(
                 "A bittering hop boil time cannot exceed the recipe boil time.",
+                nameof(draft));
+        }
+    }
+
+    private async Task ValidateCatalogReferencesAsync(
+        RecipeDraftRequest draft,
+        CancellationToken cancellationToken)
+    {
+        var fermentableNames = draft.MashFermentables
+            .Select(item => item.Name.Trim().ToUpperInvariant())
+            .Distinct()
+            .ToArray();
+        var knownFermentableNames = await dbContext.Fermentables
+            .Where(item => fermentableNames.Contains(item.NormalizedName))
+            .Select(item => item.NormalizedName)
+            .ToHashSetAsync(cancellationToken);
+        var missingFermentable = draft.MashFermentables
+            .FirstOrDefault(item => !knownFermentableNames.Contains(item.Name.Trim().ToUpperInvariant()));
+        if (missingFermentable is not null)
+        {
+            throw new ArgumentException(
+                $"Fermentable '{missingFermentable.Name}' was not found in the ingredient catalog.",
+                nameof(draft));
+        }
+
+        var hops = draft.BoilHops.Select(item => item.Name)
+            .Concat(draft.DryHops.Select(item => item.Name))
+            .ToArray();
+        var hopNames = hops.Select(name => name.Trim().ToUpperInvariant()).Distinct().ToArray();
+        var knownHopNames = await dbContext.Hops
+            .Where(item => hopNames.Contains(item.NormalizedName))
+            .Select(item => item.NormalizedName)
+            .ToHashSetAsync(cancellationToken);
+        var missingHop = hops.FirstOrDefault(name => !knownHopNames.Contains(name.Trim().ToUpperInvariant()));
+        if (missingHop is not null)
+        {
+            throw new ArgumentException(
+                $"Hop '{missingHop}' was not found in the ingredient catalog.",
                 nameof(draft));
         }
     }

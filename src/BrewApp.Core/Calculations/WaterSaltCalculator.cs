@@ -5,17 +5,29 @@ namespace BrewApp.Core.Calculations;
 
 public sealed class WaterSaltCalculator : IWaterSaltCalculator
 {
+    private static readonly SaltProfile[] SupportedSalts =
+    [
+        new("Calcium chloride", new Dictionary<string, decimal>
+        {
+            ["Calcium"] = 0.278m,
+            ["Chloride"] = 0.492m
+        }),
+        new("Calcium sulfate", new Dictionary<string, decimal>
+        {
+            ["Calcium"] = 0.276m,
+            ["Sulfate"] = 0.662m
+        })
+    ];
+
     public SaltAdditionPlan Calculate(
         WaterProfile sourceWater,
         WaterProfile targetWater,
         IReadOnlyCollection<SaltSelection> saltSelections,
-        IReadOnlyCollection<SaltProfile> saltCatalog,
         decimal waterVolumeL)
     {
         ArgumentNullException.ThrowIfNull(sourceWater);
         ArgumentNullException.ThrowIfNull(targetWater);
         ArgumentNullException.ThrowIfNull(saltSelections);
-        ArgumentNullException.ThrowIfNull(saltCatalog);
 
         if (waterVolumeL <= 0)
         {
@@ -24,7 +36,7 @@ public sealed class WaterSaltCalculator : IWaterSaltCalculator
 
         var sourceIons = ToIonMap(sourceWater);
         var targetIons = ToIonMap(targetWater);
-        var salts = ToSaltMap(saltCatalog);
+        var salts = ToSaltMap(SupportedSalts);
         var selections = ToSelectionMap(saltSelections);
 
         if (targetIons.Count == 0)
@@ -53,15 +65,15 @@ public sealed class WaterSaltCalculator : IWaterSaltCalculator
             if (!salts.TryGetValue(selection.SaltName, out var salt))
             {
                 throw new ArgumentException(
-                    $"Salt '{selection.SaltName}' was not found in the salt catalog.",
-                    nameof(saltCatalog));
+                    $"Salt '{selection.SaltName}' is not supported. Use calcium chloride or calcium sulfate.",
+                    nameof(saltSelections));
             }
 
             if (!TryGetIonFraction(salt, target.Key, out var ionMassFraction))
             {
                 throw new ArgumentException(
                     $"Salt '{salt.Name}' does not contain ion '{target.Key}'.",
-                    nameof(saltCatalog));
+                    nameof(saltSelections));
             }
 
             var deficitMgPerL = target.Value - sourceAmount;

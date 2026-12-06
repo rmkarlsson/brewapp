@@ -13,6 +13,10 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
 
     internal DbSet<RecipeVersionEntity> RecipeVersions => Set<RecipeVersionEntity>();
 
+    internal DbSet<FermentableEntity> Fermentables => Set<FermentableEntity>();
+
+    internal DbSet<HopEntity> Hops => Set<HopEntity>();
+
     /// <summary>Configures recipe ownership and immutable version storage.</summary>
     /// <param name="builder">The model builder used to configure database mappings.</param>
     protected override void OnModelCreating(ModelBuilder builder)
@@ -41,6 +45,37 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
                 .WithMany(recipe => recipe.Versions)
                 .HasForeignKey(version => version.RecipeId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<FermentableEntity>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(200).IsRequired();
+            entity.Property(item => item.NormalizedName).HasMaxLength(200).IsRequired();
+            entity.HasIndex(item => item.NormalizedName).IsUnique();
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Fermentables_ExtractPercent",
+                    "CAST(\"ExtractPercent\" AS REAL) > 0 AND CAST(\"ExtractPercent\" AS REAL) <= 1");
+                table.HasCheckConstraint(
+                    "CK_Fermentables_ColorEbc",
+                    "CAST(\"ColorEbc\" AS REAL) >= 0");
+            });
+            entity.HasData(FermentableSeeds.All);
+        });
+
+        builder.Entity<HopEntity>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(200).IsRequired();
+            entity.Property(item => item.NormalizedName).HasMaxLength(200).IsRequired();
+            entity.Property(item => item.Comment).HasMaxLength(1000);
+            entity.HasIndex(item => item.NormalizedName).IsUnique();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Hops_AlphaAcidFraction",
+                "CAST(\"AlphaAcidFraction\" AS REAL) > 0 AND CAST(\"AlphaAcidFraction\" AS REAL) <= 1"));
+            entity.HasData(HopSeeds.All);
         });
     }
 }

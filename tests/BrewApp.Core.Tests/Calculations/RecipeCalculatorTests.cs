@@ -31,19 +31,13 @@ public sealed class RecipeCalculatorTests
             new WaterIonLevel("Chloride", 60m),
             new WaterIonLevel("Sulfate", 50m)
         ]);
-    private static readonly SaltProfile[] SaltCatalog =
-    [
-        new("Calcium chloride", new Dictionary<string, decimal> { ["Chloride"] = 0.492m }),
-        new("Calcium sulfate", new Dictionary<string, decimal> { ["Sulfate"] = 0.662m })
-    ];
     private static readonly RecipeCalculationContext Context = new(
         System,
         0.72m,
         MaltCatalog,
         HopCatalog,
         SourceWater,
-        TargetWater,
-        SaltCatalog);
+        TargetWater);
 
     [Fact]
     public void Calculate_recalculates_malt_amount_when_target_og_changes_without_changing_shares()

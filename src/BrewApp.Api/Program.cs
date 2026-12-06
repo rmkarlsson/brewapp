@@ -30,8 +30,9 @@ builder.Services.AddSingleton<IDryHopCalculator, DryHopCalculator>();
 builder.Services.AddSingleton<IWaterVolumeCalculator, WaterVolumeCalculator>();
 builder.Services.AddSingleton<IWaterSaltCalculator, WaterSaltCalculator>();
 builder.Services.AddSingleton<IRecipeCalculator, RecipeCalculator>();
-builder.Services.AddSingleton<IRecipeCalculationService, RecipeCalculationService>();
+builder.Services.AddScoped<IRecipeCalculationService, RecipeCalculationService>();
 builder.Services.AddScoped<IRecipeService, RecipeService>();
+builder.Services.AddScoped<IIngredientCatalogService, IngredientCatalogService>();
 
 var app = builder.Build();
 
@@ -49,6 +50,7 @@ app.MapGroup("/api/v1/identity").MapIdentityApi<ApplicationUser>();
 app.MapRegistrationEndpoint();
 app.MapRecipeEndpoints();
 app.MapRecipeCalculationEndpoints();
+app.MapIngredientCatalogEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing"))
 {

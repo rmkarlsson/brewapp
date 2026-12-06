@@ -10,7 +10,7 @@ public sealed record RecipeCalculationRequest
     [Required, ValidateObjectMembers]
     public required RecipeDraftRequest Recipe { get; init; }
 
-    /// <summary>The system, ingredient, water and efficiency data used for this calculation.</summary>
+    /// <summary>The brewing system, efficiency and water data used for this calculation.</summary>
     [Required, ValidateObjectMembers]
     public required CalculationContextRequest Context { get; init; }
 }
@@ -66,14 +66,6 @@ public sealed record CalculationContextRequest
     [Range(typeof(decimal), "0.001", "1")]
     public required decimal MashEfficiency { get; init; }
 
-    /// <summary>Fermentable ingredient data used to calculate extract.</summary>
-    [Required, MinLength(1), ValidateEnumeratedItems]
-    public required List<MaltCatalogEntryRequest> MaltCatalog { get; init; }
-
-    /// <summary>Hop ingredient data used to calculate bitterness.</summary>
-    [Required, ValidateEnumeratedItems]
-    public required List<HopCatalogEntryRequest> HopCatalog { get; init; }
-
     /// <summary>Measured starting-water ion concentrations.</summary>
     [Required, ValidateObjectMembers]
     public required WaterProfileRequest SourceWater { get; init; }
@@ -81,16 +73,12 @@ public sealed record CalculationContextRequest
     /// <summary>Desired water ion concentrations.</summary>
     [Required, ValidateObjectMembers]
     public required WaterProfileRequest TargetWater { get; init; }
-
-    /// <summary>Available salts and their ion mass fractions.</summary>
-    [Required, ValidateEnumeratedItems]
-    public required List<SaltProfileRequest> SaltCatalog { get; init; }
 }
 
 /// <summary>A fermentable ingredient percentage in the recipe.</summary>
 public sealed record MaltShareRequest
 {
-    /// <summary>Ingredient name, matching an item in the malt catalog.</summary>
+    /// <summary>Fermentable name, matching an item in the shared ingredient catalog.</summary>
     [Required, StringLength(200, MinimumLength = 1)]
     public required string Name { get; init; }
 
@@ -102,7 +90,7 @@ public sealed record MaltShareRequest
 /// <summary>A bittering hop's share of target IBU and boil duration.</summary>
 public sealed record BoilHopShareRequest
 {
-    /// <summary>Hop name, matching an item in the hop catalog.</summary>
+    /// <summary>Hop name, matching an item in the shared ingredient catalog.</summary>
     [Required, StringLength(200, MinimumLength = 1)]
     public required string Name { get; init; }
 
@@ -118,7 +106,7 @@ public sealed record BoilHopShareRequest
 /// <summary>A dry-hop dosage and contact time.</summary>
 public sealed record DryHopAdditionRequest
 {
-    /// <summary>Hop name, matching an item in the hop catalog.</summary>
+    /// <summary>Hop name, matching an item in the shared ingredient catalog.</summary>
     [Required, StringLength(200, MinimumLength = 1)]
     public required string Name { get; init; }
 
@@ -138,7 +126,7 @@ public sealed record SaltSelectionRequest
     [Required, StringLength(100, MinimumLength = 1)]
     public required string IonName { get; init; }
 
-    /// <summary>Salt name, matching an item in the salt catalog.</summary>
+    /// <summary>Supported salt name: Calcium chloride or Calcium sulfate.</summary>
     [Required, StringLength(200, MinimumLength = 1)]
     public required string SaltName { get; init; }
 }
@@ -157,30 +145,6 @@ public sealed record SystemProfileRequest
     /// <summary>Trub and dead-space loss, in liters.</summary>
     [Range(typeof(decimal), "0", "1000")]
     public required decimal TrubLossLiters { get; init; }
-}
-
-/// <summary>A malt's extract potential from the ingredient catalog.</summary>
-public sealed record MaltCatalogEntryRequest
-{
-    /// <summary>Malt name.</summary>
-    [Required, StringLength(200, MinimumLength = 1)]
-    public required string Name { get; init; }
-
-    /// <summary>Extract potential, expressed as a fraction from greater than zero to 1.</summary>
-    [Range(typeof(decimal), "0.001", "1")]
-    public required decimal ExtractPotential { get; init; }
-}
-
-/// <summary>A hop's alpha-acid fraction from the ingredient catalog.</summary>
-public sealed record HopCatalogEntryRequest
-{
-    /// <summary>Hop name.</summary>
-    [Required, StringLength(200, MinimumLength = 1)]
-    public required string Name { get; init; }
-
-    /// <summary>Alpha-acid fraction, expressed from greater than zero to 1.</summary>
-    [Range(typeof(decimal), "0.001", "1")]
-    public required decimal AlphaAcidFraction { get; init; }
 }
 
 /// <summary>A water profile containing named ion concentrations.</summary>
@@ -205,16 +169,4 @@ public sealed record WaterIonLevelRequest
     /// <summary>Concentration in milligrams per liter.</summary>
     [Range(typeof(decimal), "0", "100000")]
     public required decimal AmountMgPerL { get; init; }
-}
-
-/// <summary>A salt and its ion mass fractions.</summary>
-public sealed record SaltProfileRequest
-{
-    /// <summary>Salt name.</summary>
-    [Required, StringLength(200, MinimumLength = 1)]
-    public required string Name { get; init; }
-
-    /// <summary>Mass fraction of each ion present in the salt.</summary>
-    [Required, MinLength(1)]
-    public required Dictionary<string, decimal> IonMassFractions { get; init; }
 }

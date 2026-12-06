@@ -73,7 +73,7 @@ public sealed class RecipeCalculationApiTests(ApiApplicationFactory factory)
                 "boilTimeMin": 120,
                 "targetOgPlato": 20.5,
                 "targetIbu": 35,
-                "mashFermentables": [{ "name": "Pale malt", "percentage": 100 }],
+                "mashFermentables": [{ "name": "Pale Ale Malt", "percentage": 100 }],
                 "boilHops": [],
                 "dryHops": [],
                 "saltSelections": []
@@ -102,6 +102,17 @@ public sealed class RecipeCalculationApiTests(ApiApplicationFactory factory)
             body.RootElement.GetProperty("paths").TryGetProperty(Endpoint, out _));
     }
 
+    [Fact]
+    public async Task UnsupportedSaltIsRejected()
+    {
+        var invalidRequest = JsonNode.Parse(ValidRequest)!.AsObject();
+        invalidRequest["recipe"]!["saltSelections"]![0]!["saltName"] = "Sodium chloride";
+
+        using var response = await _client.PostAsJsonAsync(Endpoint, invalidRequest);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private const string ValidRequest = """
         {
           "recipe": {
@@ -111,8 +122,8 @@ public sealed class RecipeCalculationApiTests(ApiApplicationFactory factory)
             "targetOgPlato": 20.5,
             "targetIbu": 35,
             "mashFermentables": [
-              { "name": "Pale malt", "percentage": 60 },
-              { "name": "Munich malt", "percentage": 40 }
+              { "name": "Pale Ale Malt", "percentage": 60 },
+              { "name": "Munich I", "percentage": 40 }
             ],
             "boilHops": [
               { "name": "Magnum", "ibuPercentage": 85, "boilTimeMin": 60 },
@@ -133,15 +144,6 @@ public sealed class RecipeCalculationApiTests(ApiApplicationFactory factory)
               "trubLossLiters": 1.2
             },
             "mashEfficiency": 0.72,
-            "maltCatalog": [
-              { "name": "Pale malt", "extractPotential": 0.8 },
-              { "name": "Munich malt", "extractPotential": 0.7 }
-            ],
-            "hopCatalog": [
-              { "name": "Magnum", "alphaAcidFraction": 0.17 },
-              { "name": "Styrian golding", "alphaAcidFraction": 0.032 },
-              { "name": "Idaho 7", "alphaAcidFraction": 0.12 }
-            ],
             "sourceWater": {
               "name": "Source water",
               "ions": [
@@ -155,17 +157,7 @@ public sealed class RecipeCalculationApiTests(ApiApplicationFactory factory)
                 { "ionName": "Chloride", "amountMgPerL": 60 },
                 { "ionName": "Sulfate", "amountMgPerL": 50 }
               ]
-            },
-            "saltCatalog": [
-              {
-                "name": "Calcium chloride",
-                "ionMassFractions": { "Chloride": 0.492 }
-              },
-              {
-                "name": "Calcium sulfate",
-                "ionMassFractions": { "Sulfate": 0.662 }
-              }
-            ]
+            }
           }
         }
         """;

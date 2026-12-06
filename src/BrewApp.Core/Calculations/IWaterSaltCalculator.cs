@@ -9,6 +9,5 @@ public interface IWaterSaltCalculator
         WaterProfile sourceWater,
         WaterProfile targetWater,
         IReadOnlyCollection<SaltSelection> saltSelections,
-        IReadOnlyCollection<SaltProfile> saltCatalog,
         decimal waterVolumeL);
 }

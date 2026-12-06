@@ -4,7 +4,7 @@ namespace BrewApp.Api.Services;
 
 internal interface IRecipeCalculationService
 {
-    RecipeCalculationResponse Calculate(
+    Task<RecipeCalculationResponse> CalculateAsync(
         RecipeCalculationRequest request,
         CancellationToken cancellationToken);
 }

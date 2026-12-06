@@ -1,17 +1,28 @@
 using BrewApp.Api.Contracts;
+using BrewApp.Api.Data;
 using BrewApp.Core.Calculations;
 using BrewApp.Core.Profiles;
 using BrewApp.Core.Recipes;
+using Microsoft.EntityFrameworkCore;
 
 namespace BrewApp.Api.Services;
 
-internal sealed class RecipeCalculationService(IRecipeCalculator calculator) : IRecipeCalculationService
+internal sealed class RecipeCalculationService(
+    IRecipeCalculator calculator,
+    BrewAppDbContext dbContext) : IRecipeCalculationService
 {
-    public RecipeCalculationResponse Calculate(
+    public async Task<RecipeCalculationResponse> CalculateAsync(
         RecipeCalculationRequest request,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        var maltCatalog = await dbContext.Fermentables
+            .AsNoTracking()
+            .Select(item => new MaltCatalogEntry(item.Name, item.ExtractPercent))
+            .ToArrayAsync(cancellationToken);
+        var hopCatalog = await dbContext.Hops
+            .AsNoTracking()
+            .Select(item => new HopCatalogEntry(item.Name, item.AlphaAcidFraction))
+            .ToArrayAsync(cancellationToken);
 
         var recipe = new RecipeDraft(
             request.Recipe.Name,
@@ -38,21 +49,12 @@ internal sealed class RecipeCalculationService(IRecipeCalculator calculator) : I
                 request.Context.System.BoilOffLitersPerHour,
                 request.Context.System.TrubLossLiters),
             request.Context.MashEfficiency,
-            request.Context.MaltCatalog
-                .Select(malt => new MaltCatalogEntry(malt.Name, malt.ExtractPotential))
-                .ToArray(),
-            request.Context.HopCatalog
-                .Select(hop => new HopCatalogEntry(hop.Name, hop.AlphaAcidFraction))
-                .ToArray(),
+            maltCatalog,
+            hopCatalog,
             ToWaterProfile(request.Context.SourceWater),
-            ToWaterProfile(request.Context.TargetWater),
-            request.Context.SaltCatalog
-                .Select(salt => new SaltProfile(salt.Name, salt.IonMassFractions))
-                .ToArray());
+            ToWaterProfile(request.Context.TargetWater));
 
         var plan = calculator.Calculate(recipe, context);
-        cancellationToken.ThrowIfCancellationRequested();
-
         return new RecipeCalculationResponse(
             new RecipeVolumesResponse(
                 plan.Volumes.VolumeIntoFermenterL,

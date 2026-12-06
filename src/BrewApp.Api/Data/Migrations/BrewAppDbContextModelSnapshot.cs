@@ -22,6 +22,63 @@ namespace BrewApp.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.FermentableEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+                    b.Property<decimal>("ColorEbc").HasColumnType("numeric");
+                    b.Property<decimal>("ExtractPercent").HasColumnType("numeric");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+                    b.HasKey("Id");
+                    b.HasIndex("NormalizedName").IsUnique();
+                    b.ToTable("Fermentables", t =>
+                        {
+                            t.HasCheckConstraint(
+                                "CK_Fermentables_ColorEbc",
+                                "CAST(\"ColorEbc\" AS REAL) >= 0");
+                            t.HasCheckConstraint(
+                                "CK_Fermentables_ExtractPercent",
+                                "CAST(\"ExtractPercent\" AS REAL) > 0 AND CAST(\"ExtractPercent\" AS REAL) <= 1");
+                        });
+                    b.HasData(FermentableSeeds.All);
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.HopEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+                    b.Property<decimal>("AlphaAcidFraction").HasColumnType("numeric");
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+                    b.HasKey("Id");
+                    b.HasIndex("NormalizedName").IsUnique();
+                    b.ToTable("Hops", t =>
+                        {
+                            t.HasCheckConstraint(
+                                "CK_Hops_AlphaAcidFraction",
+                                "CAST(\"AlphaAcidFraction\" AS REAL) > 0 AND CAST(\"AlphaAcidFraction\" AS REAL) <= 1");
+                        });
+                    b.HasData(HopSeeds.All);
+                });
+
             modelBuilder.Entity("BrewApp.Api.Data.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")

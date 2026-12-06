@@ -147,6 +147,86 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task RecipesCannotReferenceIngredientsOutsideTheSharedCatalog()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var draft = CreateDraft("Unknown ingredient");
+        draft["mashFermentables"]![0]!["name"] = "Not in catalog";
+
+        using var response = await client.PostAsJsonAsync("/api/v1/recipes", draft);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CatalogSeedsPythonIngredientsAndAddedItemsAreShared()
+    {
+        using var initialFermentablesResponse = await _anonymousClient.GetAsync(
+            "/api/v1/ingredients/fermentables");
+        using var initialHopsResponse = await _anonymousClient.GetAsync("/api/v1/ingredients/hops");
+        Assert.Equal(HttpStatusCode.OK, initialFermentablesResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, initialHopsResponse.StatusCode);
+
+        using var initialFermentables = await JsonDocument.ParseAsync(
+            await initialFermentablesResponse.Content.ReadAsStreamAsync());
+        using var initialHops = await JsonDocument.ParseAsync(
+            await initialHopsResponse.Content.ReadAsStreamAsync());
+        Assert.Equal(17, initialFermentables.RootElement.GetArrayLength());
+        Assert.Equal(9, initialHops.RootElement.GetArrayLength());
+        Assert.Contains(
+            initialFermentables.RootElement.EnumerateArray(),
+            item => item.GetProperty("name").GetString() == "Socker"
+                && item.GetProperty("extractPercent").GetDecimal() == 1m);
+        Assert.Contains(
+            initialHops.RootElement.EnumerateArray(),
+            item => item.GetProperty("name").GetString() == "Saaz"
+                && item.GetProperty("alphaAcidFraction").GetDecimal() == 0.035m);
+
+        using var unauthorizedAddResponse = await _anonymousClient.PostAsJsonAsync(
+            "/api/v1/ingredients/fermentables",
+            new { name = "Unauthorized malt", extractPercent = 0.8m, colorEbc = 5m });
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedAddResponse.StatusCode);
+
+        using var ownerClient = await CreateAuthenticatedClientAsync();
+        using var fermentableResponse = await ownerClient.PostAsJsonAsync(
+            "/api/v1/ingredients/fermentables",
+            new { name = "Test sugar", extractPercent = 0.95m, colorEbc = 2m });
+        using var hopResponse = await ownerClient.PostAsJsonAsync(
+            "/api/v1/ingredients/hops",
+            new { name = "Test hop", alphaAcidFraction = 0.08m, comment = "test note" });
+        Assert.Equal(HttpStatusCode.Created, fermentableResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, hopResponse.StatusCode);
+        Assert.NotNull(fermentableResponse.Headers.Location);
+        Assert.NotNull(hopResponse.Headers.Location);
+
+        using var fermentableByIdResponse = await ownerClient.GetAsync(fermentableResponse.Headers.Location);
+        using var hopByIdResponse = await ownerClient.GetAsync(hopResponse.Headers.Location);
+        Assert.Equal(HttpStatusCode.OK, fermentableByIdResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, hopByIdResponse.StatusCode);
+
+        using var duplicateResponse = await ownerClient.PostAsJsonAsync(
+            "/api/v1/ingredients/hops",
+            new { name = "test HOP", alphaAcidFraction = 0.08m });
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+
+        using var sharedHopsResponse = await _anonymousClient.GetAsync("/api/v1/ingredients/hops");
+        using var sharedFermentablesResponse = await _anonymousClient.GetAsync(
+            "/api/v1/ingredients/fermentables");
+        using var sharedHops = await JsonDocument.ParseAsync(
+            await sharedHopsResponse.Content.ReadAsStreamAsync());
+        using var sharedFermentables = await JsonDocument.ParseAsync(
+            await sharedFermentablesResponse.Content.ReadAsStreamAsync());
+        Assert.Contains(
+            sharedHops.RootElement.EnumerateArray(),
+            item => item.GetProperty("name").GetString() == "Test hop"
+                && item.GetProperty("comment").GetString() == "test note");
+        Assert.Contains(
+            sharedFermentables.RootElement.EnumerateArray(),
+            item => item.GetProperty("name").GetString() == "Test sugar"
+                && item.GetProperty("extractPercent").GetDecimal() == 0.95m);
+    }
+
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
     {
         var email = $"brewer-{Guid.NewGuid():N}@example.test";
@@ -180,7 +260,7 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
             ["targetOgPlato"] = 12,
             ["targetIbu"] = 0,
             ["mashFermentables"] = new JsonArray(
-                new JsonObject { ["name"] = "Pale malt", ["percentage"] = 100 }),
+                new JsonObject { ["name"] = "Pale Ale Malt", ["percentage"] = 100 }),
             ["boilHops"] = new JsonArray(),
             ["dryHops"] = new JsonArray(),
             ["saltSelections"] = new JsonArray()

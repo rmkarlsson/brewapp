@@ -26,13 +26,7 @@ public sealed class WaterSaltCalculatorTests
             new("Chloride", "Calcium chloride"),
             new("Sulfate", "Calcium sulfate")
         ];
-        SaltProfile[] salts =
-        [
-            new("Calcium chloride", new Dictionary<string, decimal> { ["Chloride"] = 0.492m }),
-            new("Calcium sulfate", new Dictionary<string, decimal> { ["Sulfate"] = 0.662m })
-        ];
-
-        var plan = new WaterSaltCalculator().Calculate(source, target, selections, salts, 20m);
+        var plan = new WaterSaltCalculator().Calculate(source, target, selections, 20m);
 
         Assert.Equal(2, plan.Additions.Count);
         Assert.Equal((60m - 6.8m) * 20m / 1000m / 0.492m, plan.Additions[0].AmountG);
@@ -45,12 +39,7 @@ public sealed class WaterSaltCalculatorTests
         var source = new WaterProfile("Source", [new WaterIonLevel("Chloride", 70m)]);
         var target = new WaterProfile("Target", [new WaterIonLevel("Chloride", 60m)]);
         SaltSelection[] selections = [new("Chloride", "Calcium chloride")];
-        SaltProfile[] salts =
-        [
-            new("Calcium chloride", new Dictionary<string, decimal> { ["Chloride"] = 0.492m })
-        ];
-
-        var plan = new WaterSaltCalculator().Calculate(source, target, selections, salts, 20m);
+        var plan = new WaterSaltCalculator().Calculate(source, target, selections, 20m);
 
         Assert.Equal(0m, plan.Additions[0].AmountG);
     }
@@ -61,12 +50,30 @@ public sealed class WaterSaltCalculatorTests
         var source = new WaterProfile("Source", []);
         var target = new WaterProfile("Target", [new WaterIonLevel("Chloride", 60m)]);
         SaltSelection[] selections = [new("Chloride", "Calcium chloride")];
-        SaltProfile[] salts =
-        [
-            new("Calcium chloride", new Dictionary<string, decimal> { ["Chloride"] = 0.492m })
-        ];
+        Assert.Throws<ArgumentException>(() =>
+            new WaterSaltCalculator().Calculate(source, target, selections, 20m));
+    }
+
+    [Fact]
+    public void Calculate_rejects_salts_outside_the_two_supported_options()
+    {
+        var source = new WaterProfile("Source", [new WaterIonLevel("Sodium", 0m)]);
+        var target = new WaterProfile("Target", [new WaterIonLevel("Sodium", 10m)]);
+        SaltSelection[] selections = [new("Sodium", "Sodium chloride")];
 
         Assert.Throws<ArgumentException>(() =>
-            new WaterSaltCalculator().Calculate(source, target, selections, salts, 20m));
+            new WaterSaltCalculator().Calculate(source, target, selections, 20m));
+    }
+
+    [Fact]
+    public void Calculate_uses_calcium_fraction_from_supported_salt_composition()
+    {
+        var source = new WaterProfile("Source", [new WaterIonLevel("Calcium", 17m)]);
+        var target = new WaterProfile("Target", [new WaterIonLevel("Calcium", 40m)]);
+        SaltSelection[] selections = [new("Calcium", "Calcium chloride")];
+
+        var plan = new WaterSaltCalculator().Calculate(source, target, selections, 20m);
+
+        Assert.Equal((40m - 17m) * 20m / 1000m / 0.278m, plan.Additions[0].AmountG);
     }
 }

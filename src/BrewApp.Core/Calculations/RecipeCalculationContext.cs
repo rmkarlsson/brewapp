@@ -9,5 +9,4 @@ public sealed record RecipeCalculationContext(
     IReadOnlyCollection<MaltCatalogEntry> MaltCatalog,
     IReadOnlyCollection<HopCatalogEntry> HopCatalog,
     WaterProfile SourceWater,
-    WaterProfile TargetWater,
-    IReadOnlyCollection<SaltProfile> SaltCatalog);
+    WaterProfile TargetWater);
