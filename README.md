@@ -174,5 +174,19 @@ The shared ingredient catalog is seeded from the project's Python malt and hop d
 
 Identity data-protection keys are container-local in development, so rebuilding the container invalidates issued tokens. A production deployment must persist and protect these keys.
 
+## Frontend and BFF
+
+The Angular application is in `src/BrewApp.Web`; the ASP.NET Core BFF is in `src/BrewApp.Bff`. The browser communicates only with the BFF. The BFF keeps API access and refresh tokens in its server-side ticket store and sends the browser an HttpOnly authentication cookie. Mutating BFF requests require an antiforgery token. Brewday fields and checklist state live only in Angular memory; the BFF receives a brew-session request only after the brewer selects "Bryggning klar". The Provning view lists saved brew sessions and creates or updates the tasting note attached to the selected session.
+
+The Dev Container installs Node.js 22 alongside the .NET SDK. Rebuild the Dev Container after pulling the configuration change. Then run the application in separate terminals:
+
+1. `dotnet run --project src/BrewApp.Api --launch-profile http` (API at `http://localhost:5077`).
+2. `dotnet run --project src/BrewApp.Bff --launch-profile http` (BFF at `http://localhost:5002`).
+3. `cd src/BrewApp.Web && npm ci && npm start` (Angular at `http://localhost:4200`; `/bff` calls are proxied to the BFF).
+
+Run the frontend unit tests with `cd src/BrewApp.Web && npm test -- --watch=false`. Run BFF and API tests with `dotnet test BrewApp.sln`.
+
+The BFF currently uses an in-memory distributed cache for its server-side authentication tickets, appropriate only for local development and a single application instance. It refuses to start outside Development/Testing until a secured production cache is configured. A production deployment also requires HTTPS and persistent protected ASP.NET Core Data Protection keys.
+
 
 

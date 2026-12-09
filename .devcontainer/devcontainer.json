@@ -5,11 +5,16 @@
   "workspaceFolder": "/workspaces",
   "remoteUser": "ubuntu",
   "shutdownAction": "stopCompose",
-  "forwardPorts": [5000, 5001],
-  "postCreateCommand": "dotnet --info",
+  "forwardPorts": [4200, 5000, 5001, 5002, 5077],
+  "postCreateCommand": "dotnet --info && node --version && npm --version",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
   "customizations": {
     "vscode": {
-      "extensions": ["ms-dotnettools.csharp"]
+      "extensions": ["ms-dotnettools.csharp", "Angular.ng-template"]
     }
   }
 }

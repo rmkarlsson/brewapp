@@ -1,0 +1,478 @@
+<header class="topbar">
+  <a class="brand" href="/" aria-label="BrewApp startsida">BrewApp</a>
+  @if (authenticated()) {
+    <button class="button button-quiet" type="button" (click)="signOut()">Logga ut</button>
+  }
+</header>
+
+<main class="page">
+  @if (errorMessage()) {
+    <p class="notice notice-error" role="alert">{{ errorMessage() }}</p>
+  }
+  @if (successMessage()) {
+    <p class="notice notice-success" role="status">{{ successMessage() }}</p>
+  }
+
+  @if (authenticated() && !loading() && !draft) {
+    <nav class="view-tabs" aria-label="Bryggvyer">
+      <button
+        class="button"
+        [class.button-tab-active]="activeView === 'brewday'"
+        type="button"
+        (click)="setView('brewday')"
+      >
+        Bryggdag
+      </button>
+      <button
+        class="button"
+        [class.button-tab-active]="activeView === 'tasting'"
+        type="button"
+        (click)="setView('tasting')"
+      >
+        Provning
+      </button>
+    </nav>
+  }
+
+  @if (loading()) {
+    <p class="loading" role="status">Laddar BrewApp…</p>
+  } @else if (!authenticated()) {
+    <section class="card auth-card">
+      <p class="eyebrow">Bryggplanering</p>
+      <h1>{{ registering ? 'Skapa konto' : 'Logga in' }}</h1>
+      <p class="muted">Dina recept och bryggningar samlas på ett ställe.</p>
+      <form (ngSubmit)="authenticate()">
+        @if (registering) {
+          <label>
+            Namn
+            <input name="name" [(ngModel)]="credentials.name" autocomplete="name" required />
+          </label>
+        }
+        <label>
+          E-post
+          <input
+            name="email"
+            type="email"
+            [(ngModel)]="credentials.email"
+            autocomplete="email"
+            required
+          />
+        </label>
+        <label>
+          Lösenord
+          <input
+            name="password"
+            type="password"
+            [(ngModel)]="credentials.password"
+            [attr.autocomplete]="registering ? 'new-password' : 'current-password'"
+            [minlength]="registering ? 12 : null"
+            required
+          />
+        </label>
+        <button class="button button-primary" type="submit" [disabled]="busy()">
+          {{ registering ? 'Skapa konto' : 'Logga in' }}
+        </button>
+      </form>
+      <button class="text-button" type="button" (click)="toggleRegistration()">
+        {{ registering ? 'Jag har redan ett konto' : 'Skapa ett konto' }}
+      </button>
+    </section>
+  } @else if (!draft && activeView === 'brewday') {
+    <section class="intro">
+      <p class="eyebrow">Bryggdag</p>
+      <h1>Välj ett fryst recept</h1>
+      <p class="muted">Bryggloggen sparas först när du väljer ”Bryggning klar”.</p>
+    </section>
+
+    @if (recipes.length === 0) {
+      <section class="card">
+        <h2>Inga frysta recept ännu</h2>
+        <p class="muted">Frys ett recept via API:t innan du startar en bryggdag.</p>
+      </section>
+    } @else {
+      <section class="card recipe-picker">
+        <label>
+          Recept
+          <select name="recipe" [ngModel]="selectedRecipeId" (ngModelChange)="selectRecipe($event)">
+            @for (recipe of recipes; track recipe.id) {
+              <option [value]="recipe.id">{{ recipe.name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Fryst version
+          <select
+            name="version"
+            [ngModel]="selectedVersionNumber"
+            (ngModelChange)="selectVersion($event)"
+          >
+            @for (version of selectedRecipe()?.versions ?? []; track version.versionNumber) {
+              <option [ngValue]="version.versionNumber">
+                Version {{ version.versionNumber }} · {{ version.frozenAt | date: 'shortDate' }}
+              </option>
+            }
+          </select>
+        </label>
+        @if (calculation) {
+          <section class="plan" aria-label="Planerade mängder">
+            <h2>{{ version?.recipe?.name }}</h2>
+            <div class="summary-grid">
+              <p>
+                <strong>{{ calculation.totalWaterL }} l</strong><span>vatten totalt</span>
+              </p>
+              <p>
+                <strong>{{ calculation.mashMaltBill.totalAmountKg }} kg</strong>
+                <span>malt</span>
+              </p>
+              <p>
+                <strong>{{ calculation.volumes.postBoilVolumeL }} l</strong>
+                <span>efter kok</span>
+              </p>
+            </div>
+            @if (calculation.saltAdditions.length > 0) {
+              <h3>Salter</h3>
+              <ul>
+                @for (salt of calculation.saltAdditions; track salt.ionName) {
+                  <li>{{ salt.saltName }} — {{ salt.amountG }} g</li>
+                }
+              </ul>
+            }
+            @if (calculation.boilHops.length > 0) {
+              <h3>Planerad humle</h3>
+              <ul>
+                @for (hop of calculation.boilHops; track $index) {
+                  <li>{{ hop.name }} — {{ hop.amountG }} g, {{ hop.boilTimeMin }} min</li>
+                }
+              </ul>
+            }
+            @if (calculation.dryHops.length > 0) {
+              <h3>Planerad torrhumling</h3>
+              <ul>
+                @for (hop of calculation.dryHops; track $index) {
+                  <li>{{ hop.name }} — {{ hop.amountG }} g, {{ hop.contactTimeDays }} dagar</li>
+                }
+              </ul>
+            }
+          </section>
+        }
+        <button
+          class="button button-primary"
+          type="button"
+          [disabled]="!calculation || busy()"
+          (click)="startBrew()"
+        >
+          Starta bryggdag
+        </button>
+      </section>
+    }
+  } @else if (!draft && activeView === 'tasting') {
+    <section class="intro">
+      <p class="eyebrow">Efter bryggningen</p>
+      <h1>Provningsanteckningar</h1>
+      <p class="muted">
+        Anteckningarna hör till en sparad bryggning och kan uppdateras över tid.
+      </p>
+    </section>
+
+    @if (brewSessions.length === 0) {
+      <section class="card">
+        <h2>Inga sparade bryggningar ännu</h2>
+        <p class="muted">Spara en bryggdag innan du lägger till en provningsanteckning.</p>
+      </section>
+    } @else {
+      <section class="card tasting-card">
+        <label>
+          Bryggning
+          <select
+            name="brewSession"
+            [ngModel]="selectedBrewSessionId"
+            (ngModelChange)="selectBrewSession($event)"
+          >
+            @for (session of brewSessions; track session.id) {
+              <option [value]="session.id">{{ sessionLabel(session) }}</option>
+            }
+          </select>
+        </label>
+
+        @if (tastingNoteDraft) {
+          <form class="tasting-form" (ngSubmit)="saveTastingNote()">
+            <p class="muted">
+              {{
+                hasTastingNote
+                  ? 'Provningsanteckning sparad — du kan fortsätta uppdatera den.'
+                  : 'Ingen anteckning ännu. Fyll i det du vet; alla fält är valfria.'
+              }}
+            </p>
+            <div class="measurement-row">
+              <label>
+                Slutdensitet (°P)
+                <input
+                  name="finalGravityPlato"
+                  type="number"
+                  min="0.001"
+                  max="99.999"
+                  step="any"
+                  [(ngModel)]="tastingNoteDraft.finalGravityPlato"
+                />
+              </label>
+              <label>
+                pH på färdigt öl
+                <input
+                  name="finishedBeerPh"
+                  type="number"
+                  min="0"
+                  max="14"
+                  step="any"
+                  [(ngModel)]="tastingNoteDraft.ph"
+                />
+              </label>
+            </div>
+            <label>
+              Aroma
+              <textarea
+                name="aroma"
+                rows="3"
+                maxlength="4000"
+                [(ngModel)]="tastingNoteDraft.aroma"
+              ></textarea>
+            </label>
+            <label>
+              Smak
+              <textarea
+                name="flavour"
+                rows="3"
+                maxlength="4000"
+                [(ngModel)]="tastingNoteDraft.flavour"
+              ></textarea>
+            </label>
+            <label>
+              Färg och utseende
+              <textarea
+                name="colourAndAppearance"
+                rows="3"
+                maxlength="4000"
+                [(ngModel)]="tastingNoteDraft.colourAndAppearance"
+              ></textarea>
+            </label>
+            <label>
+              Ändringar till nästa receptversion
+              <textarea
+                name="nextRecipeChanges"
+                rows="3"
+                maxlength="4000"
+                [(ngModel)]="tastingNoteDraft.nextRecipeChanges"
+              ></textarea>
+            </label>
+            <button class="button button-primary" type="submit" [disabled]="busy()">
+              {{ hasTastingNote ? 'Uppdatera anteckning' : 'Spara anteckning' }}
+            </button>
+          </form>
+        } @else {
+          <p class="muted loading" role="status">Laddar provningsanteckning…</p>
+        }
+      </section>
+    }
+  } @else if (draft) {
+    <section class="intro">
+      <p class="eyebrow">Tillfällig brygglogg</p>
+      <h1>{{ version?.recipe?.name }}</h1>
+      <p class="muted">Version {{ version?.versionNumber }} · inget sparas förrän du är klar.</p>
+    </section>
+
+    <section class="card plan">
+      <h2>Planerat</h2>
+      <p>
+        Vatten totalt: <strong>{{ calculation?.totalWaterL }} l</strong>
+      </p>
+      <h3>Salter</h3>
+      <ul>
+        @for (salt of calculation?.saltAdditions ?? []; track salt.ionName) {
+          <li>{{ salt.saltName }} — {{ salt.amountG }} g</li>
+        }
+      </ul>
+      <h3>Humle i koket</h3>
+      <ul>
+        @for (hop of calculation?.boilHops ?? []; track $index) {
+          <li>{{ hop.name }} — {{ hop.amountG }} g, {{ hop.boilTimeMin }} min</li>
+        }
+      </ul>
+      @if ((calculation?.dryHops?.length ?? 0) > 0) {
+        <h3>Torrhumling</h3>
+        <ul>
+          @for (hop of calculation?.dryHops ?? []; track $index) {
+            <li>{{ hop.name }} — {{ hop.amountG }} g, {{ hop.contactTimeDays }} dagar</li>
+          }
+        </ul>
+      }
+    </section>
+
+    <form class="brew-form" (ngSubmit)="completeBrew()">
+      <section class="card">
+        <h2>Kom ihåg</h2>
+        <div class="checklist">
+          @for (item of draft.checklist; track item.label) {
+            <label class="checklist-item">
+              <input type="checkbox" [name]="item.label" [(ngModel)]="item.checked" />
+              {{ item.label }}
+            </label>
+          }
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Mäskvatten</h2>
+        <p class="muted">Fyll på vatten och tillsätt salterna enligt planen ovan.</p>
+        <label class="narrow-field">
+          Initial syra efter vattenpåfyllning (ml)
+          <input
+            name="initialAcid"
+            type="number"
+            min="0"
+            step="any"
+            [(ngModel)]="draft.initialAcidAddedMl"
+            required
+          />
+        </label>
+      </section>
+
+      <section class="card">
+        <div class="section-heading">
+          <div>
+            <h2>pH-mätningar</h2>
+            <p class="muted">Tid anges i minuter från respektive fas start.</p>
+          </div>
+          <button class="button button-secondary" type="button" (click)="addPhMeasurement()">
+            Lägg till mätning
+          </button>
+        </div>
+        @for (measurement of draft.phMeasurements; track $index; let index = $index) {
+          <div class="measurement-row">
+            <label>
+              Fas
+              <select [name]="'phase-' + index" [(ngModel)]="measurement.phase">
+                <option value="mash">Mäsk</option>
+                <option value="boil">Kok</option>
+              </select>
+            </label>
+            <label>
+              pH
+              <input
+                [name]="'ph-' + index"
+                type="number"
+                min="0"
+                max="14"
+                step="any"
+                [(ngModel)]="measurement.ph"
+                required
+              />
+            </label>
+            <label>
+              Minuter
+              <input
+                [name]="'minutes-' + index"
+                type="number"
+                min="0"
+                step="any"
+                [(ngModel)]="measurement.minutesIntoPhase"
+                required
+              />
+            </label>
+            <label>
+              Syra (ml), valfritt
+              <input
+                [name]="'acid-' + index"
+                type="number"
+                min="0"
+                step="any"
+                [(ngModel)]="measurement.acidAddedMl"
+              />
+            </label>
+            <button
+              class="icon-button"
+              type="button"
+              [attr.aria-label]="'Ta bort mätning ' + (index + 1)"
+              (click)="removePhMeasurement(index)"
+            >
+              Ta bort
+            </button>
+          </div>
+        }
+      </section>
+
+      <section class="card">
+        <h2>Mätvärden</h2>
+        <p class="muted">Lämna båda fälten tomma om mätningen inte är gjord.</p>
+        <h3>Efter mäskning</h3>
+        <div class="measurement-row">
+          <label>
+            Volym (l)
+            <input
+              name="postMashVolume"
+              type="number"
+              min="0.001"
+              step="any"
+              [(ngModel)]="draft.postMashVolumeL"
+            />
+          </label>
+          <label>
+            OG (°P)
+            <input
+              name="postMashOg"
+              type="number"
+              min="0.001"
+              max="99.999"
+              step="any"
+              [(ngModel)]="draft.postMashOgPlato"
+            />
+          </label>
+        </div>
+        <h3>Efter kokning</h3>
+        <div class="measurement-row">
+          <label>
+            Volym (l)
+            <input
+              name="postBoilVolume"
+              type="number"
+              min="0.001"
+              step="any"
+              [(ngModel)]="draft.postBoilVolumeL"
+            />
+          </label>
+          <label>
+            OG (°P)
+            <input
+              name="postBoilOg"
+              type="number"
+              min="0.001"
+              max="99.999"
+              step="any"
+              [(ngModel)]="draft.postBoilOgPlato"
+            />
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <label>
+          Kommentar
+          <textarea
+            name="comment"
+            rows="4"
+            maxlength="4000"
+            [(ngModel)]="draft.brewdayComment"
+            placeholder="Till exempel manuella ändringar av koktid eller humle."
+          ></textarea>
+        </label>
+      </section>
+
+      <div class="form-actions">
+        <button class="button button-quiet" type="button" (click)="abandonBrew()">
+          Avbryt och kasta loggen
+        </button>
+        <button class="button button-primary" type="submit" [disabled]="busy()">
+          Bryggning klar
+        </button>
+      </div>
+    </form>
+  }
+</main>
