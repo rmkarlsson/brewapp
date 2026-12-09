@@ -96,11 +96,18 @@ namespace BrewApp.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BrewdayComment")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<DateTimeOffset>("BrewedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("InitialAcidAddedMl")
+                        .HasColumnType("numeric");
 
                     b.Property<string>("OwnerId")
                         .IsRequired()
@@ -455,17 +462,22 @@ namespace BrewApp.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("AcidAddedMl")
+                    b.Property<decimal?>("AcidAddedMl")
                         .HasColumnType("numeric");
 
                     b.Property<Guid>("BrewSessionId")
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("MinutesIntoMash")
+                    b.Property<decimal>("MinutesIntoPhase")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Ph")
                         .HasColumnType("numeric");
+
+                    b.Property<string>("Phase")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.Property<int>("Sequence")
                         .HasColumnType("integer");
@@ -475,7 +487,10 @@ namespace BrewApp.Api.Data.Migrations
                     b.HasIndex("BrewSessionId", "Sequence")
                         .IsUnique();
 
-                    b.ToTable("PhMeasurements");
+                    b.ToTable("PhMeasurements", t =>
+                        {
+                            t.HasCheckConstraint("CK_PhMeasurements_Phase", "\"Phase\" IN ('mash', 'boil')");
+                        });
                 });
 
             modelBuilder.Entity("BrewApp.Api.Data.Entities.RecipeEntity", b =>

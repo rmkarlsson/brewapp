@@ -12,6 +12,10 @@ internal sealed class BrewSessionEntity
 
     public DateTimeOffset BrewedAt { get; set; }
 
+    public decimal InitialAcidAddedMl { get; set; }
+
+    public string? BrewdayComment { get; set; }
+
     public decimal? PostMashVolumeL { get; set; }
 
     public decimal? PostMashOgPlato { get; set; }

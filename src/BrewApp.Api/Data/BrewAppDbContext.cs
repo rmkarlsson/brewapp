@@ -154,6 +154,7 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
         builder.Entity<BrewSessionEntity>(entity =>
         {
             entity.HasKey(session => session.Id);
+            entity.Property(session => session.BrewdayComment).HasMaxLength(4000);
             entity.HasIndex(session => new { session.OwnerId, session.BrewedAt });
             entity.HasIndex(session => session.RecipeVersionId);
             entity.HasOne(session => session.Owner)
@@ -173,7 +174,11 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
         builder.Entity<PhMeasurementEntity>(entity =>
         {
             entity.HasKey(measurement => measurement.Id);
+            entity.Property(measurement => measurement.Phase).HasMaxLength(10).IsRequired();
             entity.HasIndex(measurement => new { measurement.BrewSessionId, measurement.Sequence }).IsUnique();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_PhMeasurements_Phase",
+                "\"Phase\" IN ('mash', 'boil')"));
             entity.HasOne(measurement => measurement.BrewSession)
                 .WithMany(session => session.PhMeasurements)
                 .HasForeignKey(measurement => measurement.BrewSessionId)

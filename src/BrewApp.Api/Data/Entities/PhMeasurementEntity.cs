@@ -10,9 +10,11 @@ internal sealed class PhMeasurementEntity
 
     public decimal Ph { get; set; }
 
-    public decimal MinutesIntoMash { get; set; }
+    public string Phase { get; set; } = string.Empty;
 
-    public decimal AcidAddedMl { get; set; }
+    public decimal MinutesIntoPhase { get; set; }
+
+    public decimal? AcidAddedMl { get; set; }
 
     public BrewSessionEntity BrewSession { get; set; } = null!;
 }

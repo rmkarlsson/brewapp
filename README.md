@@ -96,35 +96,23 @@ B. Log in with email and password
 
 Brewday view:
 
-Get a check list:
-A. Get checklist of actions
-A1. Fill water, show how much
-A2. Add salts, show how much
-A3. Add acids, save amount
-A4. Start heat
-A5. Mash in
-A6. Take pH, save value
-A7. Add more acid if needed, save amount
-A8. If applicable replace malt
-A81. Take pH, save value
-A82. Add more acid if needed, save amount
-A9. Remove grains
-A10. Take gravity reading and volume after mashing, save values
-A11. Adjust boil-time if low gravity
-A12. Take pH, save value
-A13. Adjust if needed with acid, save value
-A15. List hops to add for all stages, what hop and how much per addition
-A16. At boil time end, take gravity reading and volume after boiling, save values (will be used for brewhouse adjustment)
+The brewday view guides the brewer through one brew using a frozen recipe version:
 
-Brew session:
-A. Select a frozen recipe version and start a brew session
-B. Save the time in minutes from mash start for each pH measurement
-C. Save the pH value for each measurement
-D. Save the amount of acid added in ml for each pH adjustment; it may be zero
-E. Calculate the total acid added for the session as the sum of all acid adjustments
-F. Save the volume in liters and measured original gravity in degrees Plato after mashing
-G. Save the volume in liters and measured original gravity in degrees Plato after boiling
-H. Brewday measurements belong to the brew session and are separate from later tasting notes
+1. Select the frozen recipe version and open a temporary brew log.
+2. Fill the mash water; show the required volume. Add the calculated salts.
+3. After filling the mash water, enter the initial acid amount in ml in one dedicated field. This field contains only the amount: no time, phase, or pH measurement.
+4. Start heating and mash in.
+5. During the mash, record each pH measurement with its pH value, elapsed minutes from mash start, and phase `mash`. Zero minutes is valid. Optionally record acid added in ml with a pH measurement when adjusting pH. If malt is replaced, allow further pH measurements and acid adjustments.
+6. Remove the grains and record the measured volume in liters and original gravity in degrees Plato after mashing.
+7. During the boil, pH measurements may also be recorded with phase `boil` and elapsed minutes from boil start. Zero minutes is valid. Acid added for an adjustment may be recorded with its pH measurement.
+8. Show the planned hop additions for each stage, including hop name and amount. Do not record actual additions. If the brewer manually changes boil time or hop additions, the program does not calculate or track those changes.
+9. At the end of the boil, record the measured volume in liters and original gravity in degrees Plato.
+10. Provide one free-text comment field for notes such as manual boil-time or hop changes and other deviations.
+11. Calculate the total acid added as the initial acid amount plus the acid amounts recorded with pH measurements.
+12. Show checklist checkboxes as temporary visual reminders only; do not save their state.
+13. Keep all brew-log data temporary until the brewer selects "Bryggning klar". Then save the measurements and comment together as one brew session. If the view is left without selecting it, discard all unsaved brew-log data.
+
+Brewday measurements are separate from later tasting notes.
 
 
 Tasting view:
@@ -168,7 +156,7 @@ Brew sessions are separate from tasting notes:
 - `GET /api/v1/brew-sessions/{id}` reads one owned session.
 - `PUT /api/v1/brew-sessions/{id}` updates brewday measurements.
 
-Each session stores its brew date and any number of pH measurements. A pH measurement contains `ph`, `minutesIntoMash`, and `acidAddedMl`; `totalAcidAddedMl` is calculated by summing the acid amounts. The session also stores optional post-mash and post-boil volume in liters and measured original gravity in degrees Plato. No temperature correction is used or stored for these measurements.
+The brewday use case above describes the intended behavior. The API persists a session when `POST /api/v1/brew-sessions` is called; the client must keep the form temporary and call this endpoint only after "Bryggning klar". Each session stores the initial acid amount in ml entered after mash-water fill and one free-text brewday comment. A pH measurement contains `ph`, `phase` (`mash` or `boil`), `minutesIntoPhase` (zero is valid), and optional `acidAddedMl`. The response's `totalAcidAddedMl` is calculated from the initial amount and all pH-linked acid additions. The session also stores optional post-mash and post-boil volume in liters and measured original gravity in degrees Plato. No temperature correction is used or stored for these measurements.
 
 One tasting note belongs to each brew session:
 

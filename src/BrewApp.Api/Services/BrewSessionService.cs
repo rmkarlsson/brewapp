@@ -62,6 +62,8 @@ internal sealed class BrewSessionService(BrewAppDbContext dbContext) : IBrewSess
             RecipeId = request.RecipeId,
             RecipeVersionId = version.Id,
             BrewedAt = request.BrewedAt,
+            InitialAcidAddedMl = request.InitialAcidAddedMl,
+            BrewdayComment = NormalizeComment(request.BrewdayComment),
             PostMashVolumeL = request.PostMash?.VolumeL,
             PostMashOgPlato = request.PostMash?.OgPlato,
             PostBoilVolumeL = request.PostBoil?.VolumeL,
@@ -77,7 +79,8 @@ internal sealed class BrewSessionService(BrewAppDbContext dbContext) : IBrewSess
                 BrewSessionId = session.Id,
                 Sequence = sequence,
                 Ph = measurement.Ph,
-                MinutesIntoMash = measurement.MinutesIntoMash,
+                Phase = measurement.Phase,
+                MinutesIntoPhase = measurement.MinutesIntoPhase,
                 AcidAddedMl = measurement.AcidAddedMl
             })
             .ToList();
@@ -108,24 +111,46 @@ internal sealed class BrewSessionService(BrewAppDbContext dbContext) : IBrewSess
         }
 
         session.BrewedAt = request.BrewedAt;
+        session.InitialAcidAddedMl = request.InitialAcidAddedMl;
+        session.BrewdayComment = NormalizeComment(request.BrewdayComment);
         session.PostMashVolumeL = request.PostMash?.VolumeL;
         session.PostMashOgPlato = request.PostMash?.OgPlato;
         session.PostBoilVolumeL = request.PostBoil?.VolumeL;
         session.PostBoilOgPlato = request.PostBoil?.OgPlato;
         session.UpdatedAt = DateTimeOffset.UtcNow;
 
-        dbContext.PhMeasurements.RemoveRange(session.PhMeasurements);
-        session.PhMeasurements = request.PhMeasurements
-            .Select((measurement, sequence) => new PhMeasurementEntity
+        var existingMeasurements = session.PhMeasurements
+            .OrderBy(measurement => measurement.Sequence)
+            .ToArray();
+        for (var sequence = 0; sequence < request.PhMeasurements.Count; sequence++)
+        {
+            var measurement = request.PhMeasurements[sequence];
+            if (sequence < existingMeasurements.Length)
+            {
+                existingMeasurements[sequence].Ph = measurement.Ph;
+                existingMeasurements[sequence].Phase = measurement.Phase;
+                existingMeasurements[sequence].MinutesIntoPhase = measurement.MinutesIntoPhase;
+                existingMeasurements[sequence].AcidAddedMl = measurement.AcidAddedMl;
+                continue;
+            }
+
+            session.PhMeasurements.Add(new PhMeasurementEntity
             {
                 Id = Guid.NewGuid(),
                 BrewSessionId = session.Id,
                 Sequence = sequence,
                 Ph = measurement.Ph,
-                MinutesIntoMash = measurement.MinutesIntoMash,
+                Phase = measurement.Phase,
+                MinutesIntoPhase = measurement.MinutesIntoPhase,
                 AcidAddedMl = measurement.AcidAddedMl
-            })
-            .ToList();
+            });
+        }
+
+        foreach (var measurement in existingMeasurements.Skip(request.PhMeasurements.Count))
+        {
+            session.PhMeasurements.Remove(measurement);
+            dbContext.PhMeasurements.Remove(measurement);
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return ToResponse(session);
@@ -139,10 +164,15 @@ internal sealed class BrewSessionService(BrewAppDbContext dbContext) : IBrewSess
         }
 
         if (measurements.Any(measurement =>
-                measurement.MinutesIntoMash < 0
+                measurement.MinutesIntoPhase < 0
                 || measurement.AcidAddedMl < 0))
         {
-            throw new ArgumentException("Mash time and acid amount must not be negative.");
+            throw new ArgumentException("Phase time and acid amount must not be negative.");
+        }
+
+        if (measurements.Any(measurement => measurement.Phase is not ("mash" or "boil")))
+        {
+            throw new ArgumentException("pH measurement phase must be 'mash' or 'boil'.");
         }
     }
 
@@ -152,7 +182,8 @@ internal sealed class BrewSessionService(BrewAppDbContext dbContext) : IBrewSess
             .OrderBy(measurement => measurement.Sequence)
             .Select(measurement => new PhMeasurementResponse(
                 measurement.Ph,
-                measurement.MinutesIntoMash,
+                measurement.Phase,
+                measurement.MinutesIntoPhase,
                 measurement.AcidAddedMl))
             .ToArray();
 
@@ -162,7 +193,10 @@ internal sealed class BrewSessionService(BrewAppDbContext dbContext) : IBrewSess
             session.RecipeVersion.VersionNumber,
             session.BrewedAt,
             measurements,
-            measurements.Sum(measurement => measurement.AcidAddedMl),
+            session.InitialAcidAddedMl,
+            session.InitialAcidAddedMl
+                + measurements.Sum(measurement => measurement.AcidAddedMl ?? 0m),
+            session.BrewdayComment,
             session.PostMashVolumeL.HasValue && session.PostMashOgPlato.HasValue
                 ? new PostMashMeasurementResponse(
                     session.PostMashVolumeL.Value,
@@ -176,4 +210,7 @@ internal sealed class BrewSessionService(BrewAppDbContext dbContext) : IBrewSess
             session.CreatedAt,
             session.UpdatedAt);
     }
+
+    private static string? NormalizeComment(string? comment) =>
+        string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
 }

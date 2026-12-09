@@ -14,6 +14,12 @@ public sealed record CreateBrewSessionRequest
     [Required]
     public required DateTimeOffset BrewedAt { get; init; }
 
+    [Range(typeof(decimal), "0", "100000")]
+    public required decimal InitialAcidAddedMl { get; init; }
+
+    [StringLength(4000)]
+    public string? BrewdayComment { get; init; }
+
     [Required, ValidateEnumeratedItems]
     public required List<PhMeasurementRequest> PhMeasurements { get; init; }
 
@@ -28,6 +34,12 @@ public sealed record UpdateBrewSessionRequest
 {
     [Required]
     public required DateTimeOffset BrewedAt { get; init; }
+
+    [Range(typeof(decimal), "0", "100000")]
+    public required decimal InitialAcidAddedMl { get; init; }
+
+    [StringLength(4000)]
+    public string? BrewdayComment { get; init; }
 
     [Required, ValidateEnumeratedItems]
     public required List<PhMeasurementRequest> PhMeasurements { get; init; }
@@ -44,11 +56,14 @@ public sealed record PhMeasurementRequest
     [Range(typeof(decimal), "0", "14")]
     public required decimal Ph { get; init; }
 
+    [Required, RegularExpression("^(mash|boil)$")]
+    public required string Phase { get; init; }
+
     [Range(typeof(decimal), "0", "10080")]
-    public required decimal MinutesIntoMash { get; init; }
+    public required decimal MinutesIntoPhase { get; init; }
 
     [Range(typeof(decimal), "0", "100000")]
-    public required decimal AcidAddedMl { get; init; }
+    public decimal? AcidAddedMl { get; init; }
 }
 
 public sealed record PostMashMeasurementRequest
@@ -75,7 +90,9 @@ public sealed record BrewSessionResponse(
     int RecipeVersionNumber,
     DateTimeOffset BrewedAt,
     IReadOnlyList<PhMeasurementResponse> PhMeasurements,
+    decimal InitialAcidAddedMl,
     decimal TotalAcidAddedMl,
+    string? BrewdayComment,
     PostMashMeasurementResponse? PostMash,
     PostBoilMeasurementResponse? PostBoil,
     DateTimeOffset CreatedAt,
@@ -83,8 +100,9 @@ public sealed record BrewSessionResponse(
 
 public sealed record PhMeasurementResponse(
     decimal Ph,
-    decimal MinutesIntoMash,
-    decimal AcidAddedMl);
+    string Phase,
+    decimal MinutesIntoPhase,
+    decimal? AcidAddedMl);
 
 public sealed record PostMashMeasurementResponse(decimal VolumeL, decimal OgPlato);
 

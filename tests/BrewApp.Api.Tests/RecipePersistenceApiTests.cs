@@ -199,10 +199,31 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
                 recipeId,
                 recipeVersionNumber = 1,
                 brewedAt = DateTimeOffset.UtcNow,
+                initialAcidAddedMl = 10m,
+                brewdayComment = "Extended boil by five minutes",
                 phMeasurements = new[]
                 {
-                    new { ph = 5.30m, minutesIntoMash = 30m, acidAddedMl = 20m },
-                    new { ph = 5.18m, minutesIntoMash = 55m, acidAddedMl = 5m }
+                    new
+                    {
+                        ph = 5.30m,
+                        phase = "mash",
+                        minutesIntoPhase = 30m,
+                        acidAddedMl = (decimal?)20m
+                    },
+                    new
+                    {
+                        ph = 5.18m,
+                        phase = "boil",
+                        minutesIntoPhase = 0m,
+                        acidAddedMl = (decimal?)5m
+                    },
+                    new
+                    {
+                        ph = 5.10m,
+                        phase = "mash",
+                        minutesIntoPhase = 0m,
+                        acidAddedMl = (decimal?)null
+                    }
                 },
                 postMash = new { volumeL = 18m, ogPlato = 14.2m },
                 postBoil = new { volumeL = 12m, ogPlato = 20.1m }
@@ -210,11 +231,27 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
         Assert.Equal(HttpStatusCode.Created, createSessionResponse.StatusCode);
         using var sessionBody = await JsonDocument.ParseAsync(
             await createSessionResponse.Content.ReadAsStreamAsync());
-        Assert.Equal(25m, sessionBody.RootElement.GetProperty("totalAcidAddedMl").GetDecimal());
+        Assert.Equal(10m, sessionBody.RootElement.GetProperty("initialAcidAddedMl").GetDecimal());
+        Assert.Equal(35m, sessionBody.RootElement.GetProperty("totalAcidAddedMl").GetDecimal());
         Assert.Equal(
             30m,
             sessionBody.RootElement.GetProperty("phMeasurements")[0]
-                .GetProperty("minutesIntoMash").GetDecimal());
+                .GetProperty("minutesIntoPhase").GetDecimal());
+        Assert.Equal(
+            "boil",
+            sessionBody.RootElement.GetProperty("phMeasurements")[1]
+                .GetProperty("phase").GetString());
+        Assert.Equal(
+            0m,
+            sessionBody.RootElement.GetProperty("phMeasurements")[1]
+                .GetProperty("minutesIntoPhase").GetDecimal());
+        Assert.Equal(
+            JsonValueKind.Null,
+            sessionBody.RootElement.GetProperty("phMeasurements")[2]
+                .GetProperty("acidAddedMl").ValueKind);
+        Assert.Equal(
+            "Extended boil by five minutes",
+            sessionBody.RootElement.GetProperty("brewdayComment").GetString());
         Assert.Equal(
             18m,
             sessionBody.RootElement.GetProperty("postMash").GetProperty("volumeL").GetDecimal());
@@ -223,6 +260,38 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
             sessionBody.RootElement.GetProperty("postBoil").GetProperty("ogPlato").GetDecimal());
 
         var sessionId = sessionBody.RootElement.GetProperty("id").GetGuid();
+        using var updateSessionResponse = await client.PutAsJsonAsync(
+            $"/api/v1/brew-sessions/{sessionId}",
+            new
+            {
+                brewedAt = DateTimeOffset.UtcNow,
+                initialAcidAddedMl = 12m,
+                brewdayComment = "Reduced boil-time adjustment",
+                phMeasurements = new[]
+                {
+                    new
+                    {
+                        ph = 5.25m,
+                        phase = "mash",
+                        minutesIntoPhase = 0m,
+                        acidAddedMl = (decimal?)null
+                    }
+                },
+                postMash = (object?)null,
+                postBoil = (object?)null
+            });
+        Assert.True(
+            updateSessionResponse.StatusCode == HttpStatusCode.OK,
+            await updateSessionResponse.Content.ReadAsStringAsync());
+        using var updatedSessionBody = await JsonDocument.ParseAsync(
+            await updateSessionResponse.Content.ReadAsStreamAsync());
+        Assert.Equal(
+            12m,
+            updatedSessionBody.RootElement.GetProperty("totalAcidAddedMl").GetDecimal());
+        Assert.Equal(
+            "Reduced boil-time adjustment",
+            updatedSessionBody.RootElement.GetProperty("brewdayComment").GetString());
+
         using var getSessionResponse = await client.GetAsync(
             $"/api/v1/brew-sessions/{sessionId}");
         Assert.Equal(HttpStatusCode.OK, getSessionResponse.StatusCode);
@@ -258,6 +327,7 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
                 recipeId,
                 recipeVersionNumber = 1,
                 brewedAt = DateTimeOffset.UtcNow,
+                initialAcidAddedMl = 0m,
                 phMeasurements = Array.Empty<object>(),
                 postMash = (object?)null,
                 postBoil = (object?)null
