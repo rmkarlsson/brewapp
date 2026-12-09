@@ -201,6 +201,93 @@ internal static class BrewingProfileEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status401Unauthorized);
 
+        var mash = endpoints.MapGroup("/api/v1/mash-profiles")
+            .WithTags("Brewing profiles")
+            .RequireAuthorization();
+
+        mash.MapGet(
+                "",
+                async (
+                    ClaimsPrincipal user,
+                    UserManager<ApplicationUser> userManager,
+                    IBrewingProfileService service,
+                    CancellationToken cancellationToken) =>
+                    TypedResults.Ok(await service.GetMashProfilesAsync(
+                        GetUserId(user, userManager),
+                        cancellationToken)))
+            .WithName("GetMashProfiles")
+            .Produces<IReadOnlyList<MashProfileResponse>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        mash.MapGet(
+                "/{id:guid}",
+                async Task<Results<Ok<MashProfileResponse>, NotFound>> (
+                    Guid id,
+                    ClaimsPrincipal user,
+                    UserManager<ApplicationUser> userManager,
+                    IBrewingProfileService service,
+                    CancellationToken cancellationToken) =>
+                {
+                    var profile = await service.GetMashProfileAsync(
+                        id,
+                        GetUserId(user, userManager),
+                        cancellationToken);
+                    return profile is null
+                        ? TypedResults.NotFound()
+                        : TypedResults.Ok(profile);
+                })
+            .WithName("GetMashProfile")
+            .Produces<MashProfileResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        mash.MapPost(
+                "",
+                async Task<Created<MashProfileResponse>> (
+                    CreateMashProfileRequest request,
+                    ClaimsPrincipal user,
+                    UserManager<ApplicationUser> userManager,
+                    IBrewingProfileService service,
+                    CancellationToken cancellationToken) =>
+                {
+                    var profile = await service.CreateMashProfileAsync(
+                        request,
+                        GetUserId(user, userManager),
+                        cancellationToken);
+                    return TypedResults.Created($"/api/v1/mash-profiles/{profile.Id}", profile);
+                })
+            .WithName("CreateMashProfile")
+            .Produces<MashProfileResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        mash.MapPut(
+                "/{id:guid}",
+                async Task<Results<Ok<MashProfileResponse>, NotFound>> (
+                    Guid id,
+                    UpdateMashProfileRequest request,
+                    ClaimsPrincipal user,
+                    UserManager<ApplicationUser> userManager,
+                    IBrewingProfileService service,
+                    CancellationToken cancellationToken) =>
+                {
+                    var profile = await service.UpdateMashProfileAsync(
+                        id,
+                        request,
+                        GetUserId(user, userManager),
+                        cancellationToken);
+                    return profile is null
+                        ? TypedResults.NotFound()
+                        : TypedResults.Ok(profile);
+                })
+            .WithName("UpdateMashProfile")
+            .Produces<MashProfileResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status401Unauthorized);
+
         return systems;
     }
 

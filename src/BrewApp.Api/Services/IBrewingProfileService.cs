@@ -43,4 +43,24 @@ internal interface IBrewingProfileService
         UpdateWaterProfileRequest request,
         string ownerId,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MashProfileResponse>> GetMashProfilesAsync(
+        string ownerId,
+        CancellationToken cancellationToken);
+
+    Task<MashProfileResponse?> GetMashProfileAsync(
+        Guid id,
+        string ownerId,
+        CancellationToken cancellationToken);
+
+    Task<MashProfileResponse> CreateMashProfileAsync(
+        CreateMashProfileRequest request,
+        string ownerId,
+        CancellationToken cancellationToken);
+
+    Task<MashProfileResponse?> UpdateMashProfileAsync(
+        Guid id,
+        UpdateMashProfileRequest request,
+        string ownerId,
+        CancellationToken cancellationToken);
 }

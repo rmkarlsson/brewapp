@@ -21,6 +21,14 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
 
     internal DbSet<WaterProfileEntity> WaterProfiles => Set<WaterProfileEntity>();
 
+    internal DbSet<MashProfileEntity> MashProfiles => Set<MashProfileEntity>();
+
+    internal DbSet<BrewSessionEntity> BrewSessions => Set<BrewSessionEntity>();
+
+    internal DbSet<PhMeasurementEntity> PhMeasurements => Set<PhMeasurementEntity>();
+
+    internal DbSet<TastingNoteEntity> TastingNotes => Set<TastingNoteEntity>();
+
     /// <summary>Configures recipe ownership and immutable version storage.</summary>
     /// <param name="builder">The model builder used to configure database mappings.</param>
     protected override void OnModelCreating(ModelBuilder builder)
@@ -50,9 +58,14 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
                 .WithMany()
                 .HasForeignKey(recipe => recipe.TargetWaterProfileId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(recipe => recipe.MashProfile)
+                .WithMany()
+                .HasForeignKey(recipe => recipe.MashProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(recipe => recipe.SystemProfileId);
             entity.HasIndex(recipe => recipe.SourceWaterProfileId);
             entity.HasIndex(recipe => recipe.TargetWaterProfileId);
+            entity.HasIndex(recipe => recipe.MashProfileId);
         });
 
         builder.Entity<RecipeVersionEntity>(entity =>
@@ -131,6 +144,66 @@ public sealed class BrewAppDbContext(DbContextOptions<BrewAppDbContext> options)
             entity.Property(profile => profile.Name).HasMaxLength(200).IsRequired();
             entity.Property(profile => profile.NormalizedName).HasMaxLength(200).IsRequired();
             entity.Property(profile => profile.IonsJson).HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(profile => new { profile.OwnerId, profile.NormalizedName }).IsUnique();
+            entity.HasOne(profile => profile.Owner)
+                .WithMany()
+                .HasForeignKey(profile => profile.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<BrewSessionEntity>(entity =>
+        {
+            entity.HasKey(session => session.Id);
+            entity.HasIndex(session => new { session.OwnerId, session.BrewedAt });
+            entity.HasIndex(session => session.RecipeVersionId);
+            entity.HasOne(session => session.Owner)
+                .WithMany()
+                .HasForeignKey(session => session.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(session => session.Recipe)
+                .WithMany()
+                .HasForeignKey(session => session.RecipeId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(session => session.RecipeVersion)
+                .WithMany(version => version.BrewSessions)
+                .HasForeignKey(session => session.RecipeVersionId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<PhMeasurementEntity>(entity =>
+        {
+            entity.HasKey(measurement => measurement.Id);
+            entity.HasIndex(measurement => new { measurement.BrewSessionId, measurement.Sequence }).IsUnique();
+            entity.HasOne(measurement => measurement.BrewSession)
+                .WithMany(session => session.PhMeasurements)
+                .HasForeignKey(measurement => measurement.BrewSessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TastingNoteEntity>(entity =>
+        {
+            entity.HasKey(note => note.Id);
+            entity.HasIndex(note => note.BrewSessionId).IsUnique();
+            entity.Property(note => note.Aroma).HasMaxLength(4000);
+            entity.Property(note => note.Flavour).HasMaxLength(4000);
+            entity.Property(note => note.ColourAndAppearance).HasMaxLength(4000);
+            entity.Property(note => note.NextRecipeChanges).HasMaxLength(4000);
+            entity.HasOne(note => note.Owner)
+                .WithMany()
+                .HasForeignKey(note => note.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(note => note.BrewSession)
+                .WithOne(session => session.TastingNote)
+                .HasForeignKey<TastingNoteEntity>(note => note.BrewSessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<MashProfileEntity>(entity =>
+        {
+            entity.HasKey(profile => profile.Id);
+            entity.Property(profile => profile.Name).HasMaxLength(200).IsRequired();
+            entity.Property(profile => profile.NormalizedName).HasMaxLength(200).IsRequired();
+            entity.Property(profile => profile.StepsJson).HasColumnType("jsonb").IsRequired();
             entity.HasIndex(profile => new { profile.OwnerId, profile.NormalizedName }).IsUnique();
             entity.HasOne(profile => profile.Owner)
                 .WithMany()

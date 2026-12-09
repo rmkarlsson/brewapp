@@ -90,6 +90,54 @@ namespace BrewApp.Api.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.BrewSessionEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("BrewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("PostBoilOgPlato")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PostBoilVolumeL")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PostMashOgPlato")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PostMashVolumeL")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("RecipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RecipeVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipeId");
+
+                    b.HasIndex("RecipeVersionId");
+
+                    b.HasIndex("OwnerId", "BrewedAt");
+
+                    b.ToTable("BrewSessions");
+                });
+
             modelBuilder.Entity("BrewApp.Api.Data.Entities.FermentableEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -363,6 +411,73 @@ namespace BrewApp.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.MashProfileEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("StepsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("MashProfiles");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.PhMeasurementEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AcidAddedMl")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("BrewSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("MinutesIntoMash")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Ph")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BrewSessionId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("PhMeasurements");
+                });
+
             modelBuilder.Entity("BrewApp.Api.Data.Entities.RecipeEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -374,6 +489,9 @@ namespace BrewApp.Api.Data.Migrations
 
                     b.Property<string>("DraftJson")
                         .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("MashProfileId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -401,6 +519,8 @@ namespace BrewApp.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("MashProfileId");
 
                     b.HasIndex("OwnerId");
 
@@ -505,6 +625,57 @@ namespace BrewApp.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_SystemProfiles_NonNegativeLosses", "CAST(\"BoilOffLitersPerHour\" AS REAL) >= 0 AND CAST(\"TrubLossLiters\" AS REAL) >= 0");
                         });
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.TastingNoteEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Aroma")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("BrewSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ColourAndAppearance")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("FinalGravityPlato")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Flavour")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("NextRecipeChanges")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("Ph")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BrewSessionId")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("TastingNotes");
                 });
 
             modelBuilder.Entity("BrewApp.Api.Data.Entities.WaterProfileEntity", b =>
@@ -677,8 +848,62 @@ namespace BrewApp.Api.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.BrewSessionEntity", b =>
+                {
+                    b.HasOne("BrewApp.Api.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BrewApp.Api.Data.Entities.RecipeEntity", "Recipe")
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BrewApp.Api.Data.Entities.RecipeVersionEntity", "RecipeVersion")
+                        .WithMany("BrewSessions")
+                        .HasForeignKey("RecipeVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+
+                    b.Navigation("Recipe");
+
+                    b.Navigation("RecipeVersion");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.MashProfileEntity", b =>
+                {
+                    b.HasOne("BrewApp.Api.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.PhMeasurementEntity", b =>
+                {
+                    b.HasOne("BrewApp.Api.Data.Entities.BrewSessionEntity", "BrewSession")
+                        .WithMany("PhMeasurements")
+                        .HasForeignKey("BrewSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BrewSession");
+                });
+
             modelBuilder.Entity("BrewApp.Api.Data.Entities.RecipeEntity", b =>
                 {
+                    b.HasOne("BrewApp.Api.Data.Entities.MashProfileEntity", "MashProfile")
+                        .WithMany()
+                        .HasForeignKey("MashProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("BrewApp.Api.Data.ApplicationUser", "Owner")
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -699,6 +924,8 @@ namespace BrewApp.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("TargetWaterProfileId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("MashProfile");
 
                     b.Navigation("Owner");
 
@@ -727,6 +954,25 @@ namespace BrewApp.Api.Data.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.TastingNoteEntity", b =>
+                {
+                    b.HasOne("BrewApp.Api.Data.Entities.BrewSessionEntity", "BrewSession")
+                        .WithOne("TastingNote")
+                        .HasForeignKey("BrewApp.Api.Data.Entities.TastingNoteEntity", "BrewSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BrewApp.Api.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BrewSession");
 
                     b.Navigation("Owner");
                 });
@@ -793,9 +1039,21 @@ namespace BrewApp.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.BrewSessionEntity", b =>
+                {
+                    b.Navigation("PhMeasurements");
+
+                    b.Navigation("TastingNote");
+                });
+
             modelBuilder.Entity("BrewApp.Api.Data.Entities.RecipeEntity", b =>
                 {
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("BrewApp.Api.Data.Entities.RecipeVersionEntity", b =>
+                {
+                    b.Navigation("BrewSessions");
                 });
 #pragma warning restore 612, 618
         }

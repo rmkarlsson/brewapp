@@ -60,10 +60,33 @@ internal static class BrewingProfileMappings
                 .Select(ion => new WaterIonLevel(ion.IonName, ion.AmountMgPerL))
                 .ToArray());
 
+    internal static MashProfileResponse ToResponse(MashProfileEntity profile) =>
+        new(
+            profile.Id,
+            profile.Name,
+            DeserializeSteps(profile.StepsJson).ToArray(),
+            profile.CreatedAt,
+            profile.UpdatedAt);
+
+    internal static MashProfileSnapshotResponse ToSnapshot(MashProfileEntity profile) =>
+        new(
+            profile.Id,
+            profile.Name,
+            DeserializeSteps(profile.StepsJson).ToArray());
+
     internal static IReadOnlyList<WaterIonLevelRequest> DeserializeIons(string json) =>
         JsonSerializer.Deserialize<List<WaterIonLevelRequest>>(json, JsonOptions)
         ?? throw new InvalidDataException("A stored water profile could not be deserialized.");
 
     internal static string SerializeIons(IReadOnlyCollection<WaterIonLevelRequest> ions) =>
         JsonSerializer.Serialize(ions, JsonOptions);
+
+    internal static IReadOnlyList<MashStepResponse> DeserializeSteps(string json) =>
+        JsonSerializer.Deserialize<List<MashStepResponse>>(json, JsonOptions)
+        ?? throw new InvalidDataException("A stored mash profile could not be deserialized.");
+
+    internal static string SerializeSteps(IReadOnlyCollection<MashStepRequest> steps) =>
+        JsonSerializer.Serialize(
+            steps.Select(step => new MashStepResponse(step.TemperatureC, step.DurationMin)).ToArray(),
+            JsonOptions);
 }

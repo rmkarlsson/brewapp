@@ -32,6 +32,7 @@ public sealed record RecipeDraftResponse(
     Guid? SystemProfileId,
     Guid? SourceWaterProfileId,
     Guid? TargetWaterProfileId,
+    Guid? MashProfileId,
     IReadOnlyList<MaltShareResponse> MashFermentables,
     IReadOnlyList<BoilHopShareResponse> BoilHops,
     IReadOnlyList<RecipeDryHopResponse> DryHops,

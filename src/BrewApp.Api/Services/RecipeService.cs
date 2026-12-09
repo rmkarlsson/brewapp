@@ -31,11 +31,15 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         Guid? systemProfileId,
         Guid? sourceWaterProfileId,
         Guid? targetWaterProfileId,
+        Guid? mashProfileId,
         string ownerId,
         bool allowMissing,
         CancellationToken cancellationToken)
     {
-        if (systemProfileId is null && sourceWaterProfileId is null && targetWaterProfileId is null)
+        if (systemProfileId is null
+            && sourceWaterProfileId is null
+            && targetWaterProfileId is null
+            && mashProfileId is null)
         {
             if (allowMissing)
             {
@@ -45,9 +49,9 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             throw new ArgumentException("System and water profiles must be selected.");
         }
 
-        if (systemProfileId is null || sourceWaterProfileId is null || targetWaterProfileId is null)
+        if (systemProfileId is null || sourceWaterProfileId is null || targetWaterProfileId is null || mashProfileId is null)
         {
-            throw new ArgumentException("System, source water and target water profiles must all be selected.");
+            throw new ArgumentException("System, source water, target water and mash profiles must all be selected.");
         }
 
         var system = await dbContext.SystemProfiles.SingleOrDefaultAsync(
@@ -59,13 +63,16 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         var targetWater = await dbContext.WaterProfiles.SingleOrDefaultAsync(
             profile => profile.Id == targetWaterProfileId && profile.OwnerId == ownerId,
             cancellationToken);
+        var mash = await dbContext.MashProfiles.SingleOrDefaultAsync(
+            profile => profile.Id == mashProfileId && profile.OwnerId == ownerId,
+            cancellationToken);
 
-        if (system is null || sourceWater is null || targetWater is null)
+        if (system is null || sourceWater is null || targetWater is null || mash is null)
         {
             throw new ArgumentException("Selected profiles were not found for the current user.");
         }
 
-        return new SelectedProfiles(system, sourceWater, targetWater);
+        return new SelectedProfiles(system, sourceWater, targetWater, mash);
     }
 
     private static string SerializeProfileSnapshot(SelectedProfiles profiles) =>
@@ -73,7 +80,8 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             new RecipeProfileSnapshotResponse(
                 BrewingProfileMappings.ToSnapshot(profiles.System),
                 BrewingProfileMappings.ToSnapshot(profiles.SourceWater),
-                BrewingProfileMappings.ToSnapshot(profiles.TargetWater)),
+                BrewingProfileMappings.ToSnapshot(profiles.TargetWater),
+                BrewingProfileMappings.ToSnapshot(profiles.Mash)),
             JsonOptions);
 
     public async Task<RecipeResponse?> GetAsync(
@@ -102,6 +110,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             draft.SystemProfileId,
             draft.SourceWaterProfileId,
             draft.TargetWaterProfileId,
+            draft.MashProfileId,
             ownerId,
             allowMissing: false,
             cancellationToken)
@@ -117,6 +126,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             SystemProfileId = profiles.System.Id,
             SourceWaterProfileId = profiles.SourceWater.Id,
             TargetWaterProfileId = profiles.TargetWater.Id,
+            MashProfileId = profiles.Mash.Id,
             CreatedAt = now,
             UpdatedAt = now,
             Revision = 1
@@ -152,6 +162,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             draft.SystemProfileId,
             draft.SourceWaterProfileId,
             draft.TargetWaterProfileId,
+            draft.MashProfileId,
             ownerId,
             allowMissing: false,
             cancellationToken)
@@ -162,6 +173,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
         recipe.SystemProfileId = profiles.System.Id;
         recipe.SourceWaterProfileId = profiles.SourceWater.Id;
         recipe.TargetWaterProfileId = profiles.TargetWater.Id;
+        recipe.MashProfileId = profiles.Mash.Id;
         recipe.UpdatedAt = DateTimeOffset.UtcNow;
         recipe.Revision++;
 
@@ -211,6 +223,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             recipe.SystemProfileId,
             recipe.SourceWaterProfileId,
             recipe.TargetWaterProfileId,
+            recipe.MashProfileId,
             ownerId,
             allowMissing: true,
             cancellationToken);
@@ -289,7 +302,8 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             {
                 SystemProfileId = recipe.SystemProfileId,
                 SourceWaterProfileId = recipe.SourceWaterProfileId,
-                TargetWaterProfileId = recipe.TargetWaterProfileId
+                TargetWaterProfileId = recipe.TargetWaterProfileId,
+                MashProfileId = recipe.MashProfileId
             });
 
         return new RecipeResponse(
@@ -327,6 +341,7 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
             draft.SystemProfileId,
             draft.SourceWaterProfileId,
             draft.TargetWaterProfileId,
+            draft.MashProfileId,
             draft.MashFermentables
                 .Select(malt => new MaltShareResponse(malt.Name, malt.Percentage))
                 .ToArray(),
@@ -426,5 +441,6 @@ internal sealed class RecipeService(BrewAppDbContext dbContext) : IRecipeService
     private sealed record SelectedProfiles(
         SystemProfileEntity System,
         WaterProfileEntity SourceWater,
-        WaterProfileEntity TargetWater);
+        WaterProfileEntity TargetWater,
+        MashProfileEntity Mash);
 }

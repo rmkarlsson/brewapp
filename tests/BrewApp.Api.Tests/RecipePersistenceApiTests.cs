@@ -175,6 +175,140 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
     }
 
     [Fact]
+    public async Task BrewSessionsStorePhAndPostProcessMeasurements()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var profiles = await CreateProfilesAsync(client);
+        using var createRecipeResponse = await client.PostAsJsonAsync(
+            "/api/v1/recipes",
+            CreateDraft("Brew log recipe", profiles));
+        Assert.Equal(HttpStatusCode.Created, createRecipeResponse.StatusCode);
+        using var recipeBody = await JsonDocument.ParseAsync(
+            await createRecipeResponse.Content.ReadAsStreamAsync());
+        var recipeId = recipeBody.RootElement.GetProperty("id").GetGuid();
+
+        using var freezeResponse = await client.PostAsync(
+            $"/api/v1/recipes/{recipeId}/freeze",
+            content: null);
+        Assert.Equal(HttpStatusCode.Created, freezeResponse.StatusCode);
+
+        using var createSessionResponse = await client.PostAsJsonAsync(
+            "/api/v1/brew-sessions",
+            new
+            {
+                recipeId,
+                recipeVersionNumber = 1,
+                brewedAt = DateTimeOffset.UtcNow,
+                phMeasurements = new[]
+                {
+                    new { ph = 5.30m, minutesIntoMash = 30m, acidAddedMl = 20m },
+                    new { ph = 5.18m, minutesIntoMash = 55m, acidAddedMl = 5m }
+                },
+                postMash = new { volumeL = 18m, ogPlato = 14.2m },
+                postBoil = new { volumeL = 12m, ogPlato = 20.1m }
+            });
+        Assert.Equal(HttpStatusCode.Created, createSessionResponse.StatusCode);
+        using var sessionBody = await JsonDocument.ParseAsync(
+            await createSessionResponse.Content.ReadAsStreamAsync());
+        Assert.Equal(25m, sessionBody.RootElement.GetProperty("totalAcidAddedMl").GetDecimal());
+        Assert.Equal(
+            30m,
+            sessionBody.RootElement.GetProperty("phMeasurements")[0]
+                .GetProperty("minutesIntoMash").GetDecimal());
+        Assert.Equal(
+            18m,
+            sessionBody.RootElement.GetProperty("postMash").GetProperty("volumeL").GetDecimal());
+        Assert.Equal(
+            20.1m,
+            sessionBody.RootElement.GetProperty("postBoil").GetProperty("ogPlato").GetDecimal());
+
+        var sessionId = sessionBody.RootElement.GetProperty("id").GetGuid();
+        using var getSessionResponse = await client.GetAsync(
+            $"/api/v1/brew-sessions/{sessionId}");
+        Assert.Equal(HttpStatusCode.OK, getSessionResponse.StatusCode);
+
+        using var foreignClient = await CreateAuthenticatedClientAsync();
+        using var foreignSessionResponse = await foreignClient.GetAsync(
+            $"/api/v1/brew-sessions/{sessionId}");
+        Assert.Equal(HttpStatusCode.NotFound, foreignSessionResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task TastingNotesBelongToOneBrewSessionAndCanBeUpdated()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var profiles = await CreateProfilesAsync(client);
+        using var recipeResponse = await client.PostAsJsonAsync(
+            "/api/v1/recipes",
+            CreateDraft("Tasting recipe", profiles));
+        Assert.Equal(HttpStatusCode.Created, recipeResponse.StatusCode);
+        using var recipeBody = await JsonDocument.ParseAsync(
+            await recipeResponse.Content.ReadAsStreamAsync());
+        var recipeId = recipeBody.RootElement.GetProperty("id").GetGuid();
+
+        using var freezeResponse = await client.PostAsync(
+            $"/api/v1/recipes/{recipeId}/freeze",
+            content: null);
+        Assert.Equal(HttpStatusCode.Created, freezeResponse.StatusCode);
+
+        using var sessionResponse = await client.PostAsJsonAsync(
+            "/api/v1/brew-sessions",
+            new
+            {
+                recipeId,
+                recipeVersionNumber = 1,
+                brewedAt = DateTimeOffset.UtcNow,
+                phMeasurements = Array.Empty<object>(),
+                postMash = (object?)null,
+                postBoil = (object?)null
+            });
+        Assert.Equal(HttpStatusCode.Created, sessionResponse.StatusCode);
+        using var sessionBody = await JsonDocument.ParseAsync(
+            await sessionResponse.Content.ReadAsStreamAsync());
+        var sessionId = sessionBody.RootElement.GetProperty("id").GetGuid();
+
+        var tastingUri = $"/api/v1/brew-sessions/{sessionId}/tasting-note";
+        using var createTastingResponse = await client.PostAsJsonAsync(
+            tastingUri,
+            new
+            {
+                finalGravityPlato = 3.4m,
+                ph = 4.2m,
+                aroma = "Citrus",
+                flavour = "Balanced",
+                colourAndAppearance = "Clear amber",
+                nextRecipeChanges = "Use a little more late hop"
+            });
+        Assert.Equal(HttpStatusCode.Created, createTastingResponse.StatusCode);
+
+        using var duplicateTastingResponse = await client.PostAsJsonAsync(
+            tastingUri,
+            new { aroma = "Duplicate" });
+        Assert.Equal(HttpStatusCode.Conflict, duplicateTastingResponse.StatusCode);
+
+        using var updateTastingResponse = await client.PutAsJsonAsync(
+            tastingUri,
+            new
+            {
+                finalGravityPlato = 3.2m,
+                ph = 4.1m,
+                aroma = "More citrus",
+                flavour = "Dry finish",
+                colourAndAppearance = "Clear golden",
+                nextRecipeChanges = "Reduce mash temperature"
+            });
+        Assert.Equal(HttpStatusCode.OK, updateTastingResponse.StatusCode);
+        using var updateBody = await JsonDocument.ParseAsync(
+            await updateTastingResponse.Content.ReadAsStreamAsync());
+        Assert.Equal(3.2m, updateBody.RootElement.GetProperty("finalGravityPlato").GetDecimal());
+        Assert.Equal("Dry finish", updateBody.RootElement.GetProperty("flavour").GetString());
+
+        using var otherClient = await CreateAuthenticatedClientAsync();
+        using var foreignResponse = await otherClient.GetAsync(tastingUri);
+        Assert.Equal(HttpStatusCode.NotFound, foreignResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task InvalidMaltPercentagesCannotBeSaved()
     {
         using var client = await CreateAuthenticatedClientAsync();
@@ -185,6 +319,60 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
         using var response = await client.PostAsJsonAsync("/api/v1/recipes", invalidDraft);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task MashProfilesAreOwnedAndFrozenWithRecipeVersions()
+    {
+        using var ownerClient = await CreateAuthenticatedClientAsync();
+        using var createMashResponse = await ownerClient.PostAsJsonAsync(
+            "/api/v1/mash-profiles",
+            new
+            {
+                name = "Single infusion",
+                steps = new[]
+                {
+                    new { temperatureC = 67m, durationMin = 60m },
+                    new { temperatureC = 78m, durationMin = 10m }
+                }
+            });
+        Assert.Equal(HttpStatusCode.Created, createMashResponse.StatusCode);
+        using var mashBody = await JsonDocument.ParseAsync(
+            await createMashResponse.Content.ReadAsStreamAsync());
+        var mashId = mashBody.RootElement.GetProperty("id").GetGuid();
+
+        using var emptyStepsResponse = await ownerClient.PostAsJsonAsync(
+            "/api/v1/mash-profiles",
+            new { name = "Empty", steps = Array.Empty<object>() });
+        Assert.Equal(HttpStatusCode.BadRequest, emptyStepsResponse.StatusCode);
+
+        var profiles = await CreateProfilesAsync(ownerClient);
+        var draft = CreateDraft("Mash recipe", profiles);
+        draft["mashProfileId"] = mashId;
+        using var createRecipeResponse = await ownerClient.PostAsJsonAsync(
+            "/api/v1/recipes",
+            draft);
+        Assert.Equal(HttpStatusCode.Created, createRecipeResponse.StatusCode);
+        using var recipeBody = await JsonDocument.ParseAsync(
+            await createRecipeResponse.Content.ReadAsStreamAsync());
+        var recipeId = recipeBody.RootElement.GetProperty("id").GetGuid();
+
+        using var freezeResponse = await ownerClient.PostAsync(
+            $"/api/v1/recipes/{recipeId}/freeze",
+            content: null);
+        Assert.Equal(HttpStatusCode.Created, freezeResponse.StatusCode);
+        using var freezeBody = await JsonDocument.ParseAsync(
+            await freezeResponse.Content.ReadAsStreamAsync());
+        var mashSnapshot = freezeBody.RootElement.GetProperty("profileSnapshot")
+            .GetProperty("mash");
+        Assert.Equal("Single infusion", mashSnapshot.GetProperty("name").GetString());
+        Assert.Equal(67m, mashSnapshot.GetProperty("steps")[0].GetProperty("temperatureC").GetDecimal());
+        Assert.Equal(60m, mashSnapshot.GetProperty("steps")[0].GetProperty("durationMin").GetDecimal());
+
+        using var otherClient = await CreateAuthenticatedClientAsync();
+        using var foreignMashResponse = await otherClient.GetAsync(
+            $"/api/v1/mash-profiles/{mashId}");
+        Assert.Equal(HttpStatusCode.NotFound, foreignMashResponse.StatusCode);
     }
 
     [Fact]
@@ -303,6 +491,7 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
             ["systemProfileId"] = profiles.System,
             ["sourceWaterProfileId"] = profiles.SourceWater,
             ["targetWaterProfileId"] = profiles.TargetWater,
+            ["mashProfileId"] = profiles.Mash,
             ["mashFermentables"] = new JsonArray(
                 new JsonObject { ["name"] = "Pale Ale Malt", ["percentage"] = 100 }),
             ["boilHops"] = new JsonArray(),
@@ -336,7 +525,19 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
             await targetWaterResponse.Content.ReadAsStreamAsync());
         var targetWaterId = targetWaterBody.RootElement.GetProperty("id").GetGuid();
 
-        return new ProfileIds(systemId, sourceWaterId, targetWaterId);
+        using var mashResponse = await client.PostAsJsonAsync(
+            "/api/v1/mash-profiles",
+            new
+            {
+                name = "Test mash",
+                steps = new[] { new { temperatureC = 67m, durationMin = 60m } }
+            });
+        Assert.Equal(HttpStatusCode.Created, mashResponse.StatusCode);
+        using var mashBody = await JsonDocument.ParseAsync(
+            await mashResponse.Content.ReadAsStreamAsync());
+        var mashId = mashBody.RootElement.GetProperty("id").GetGuid();
+
+        return new ProfileIds(systemId, sourceWaterId, targetWaterId, mashId);
     }
 
     private static object CreateSystemProfile(string name) => new
@@ -361,5 +562,5 @@ public sealed class RecipePersistenceApiTests(ApiApplicationFactory factory)
         }
     };
 
-    private sealed record ProfileIds(Guid System, Guid SourceWater, Guid TargetWater);
+    private sealed record ProfileIds(Guid System, Guid SourceWater, Guid TargetWater, Guid Mash);
 }

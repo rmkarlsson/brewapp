@@ -34,6 +34,8 @@ builder.Services.AddScoped<IRecipeCalculationService, RecipeCalculationService>(
 builder.Services.AddScoped<IRecipeService, RecipeService>();
 builder.Services.AddScoped<IIngredientCatalogService, IngredientCatalogService>();
 builder.Services.AddScoped<IBrewingProfileService, BrewingProfileService>();
+builder.Services.AddScoped<IBrewSessionService, BrewSessionService>();
+builder.Services.AddScoped<ITastingNoteService, TastingNoteService>();
 
 var app = builder.Build();
 
@@ -53,6 +55,8 @@ app.MapRecipeEndpoints();
 app.MapRecipeCalculationEndpoints();
 app.MapIngredientCatalogEndpoints();
 app.MapBrewingProfileEndpoints();
+app.MapBrewSessionEndpoints();
+app.MapTastingNoteEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing"))
 {

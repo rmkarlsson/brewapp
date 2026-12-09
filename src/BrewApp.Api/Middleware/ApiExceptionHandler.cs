@@ -20,6 +20,7 @@ internal sealed class ApiExceptionHandler(
             RecipeConflictException => (StatusCodes.Status409Conflict, "Recipe conflict"),
             CatalogConflictException => (StatusCodes.Status409Conflict, "Catalog conflict"),
             ProfileConflictException => (StatusCodes.Status409Conflict, "Profile conflict"),
+            TastingConflictException => (StatusCodes.Status409Conflict, "Tasting conflict"),
             _ => (0, string.Empty)
         };
 

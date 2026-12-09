@@ -16,6 +16,8 @@ internal sealed class RecipeEntity
 
     public Guid? TargetWaterProfileId { get; set; }
 
+    public Guid? MashProfileId { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -29,6 +31,8 @@ internal sealed class RecipeEntity
     public WaterProfileEntity? SourceWaterProfile { get; set; }
 
     public WaterProfileEntity? TargetWaterProfile { get; set; }
+
+    public MashProfileEntity? MashProfile { get; set; }
 
     public List<RecipeVersionEntity> Versions { get; set; } = [];
 }

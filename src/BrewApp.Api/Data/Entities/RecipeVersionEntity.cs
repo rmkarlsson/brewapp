@@ -15,4 +15,6 @@ internal sealed class RecipeVersionEntity
     public DateTimeOffset FrozenAt { get; set; }
 
     public RecipeEntity Recipe { get; set; } = null!;
+
+    public List<BrewSessionEntity> BrewSessions { get; set; } = [];
 }

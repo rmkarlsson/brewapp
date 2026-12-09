@@ -198,6 +198,108 @@ internal sealed class BrewingProfileService(BrewAppDbContext dbContext) : IBrewi
         return BrewingProfileMappings.ToResponse(profile);
     }
 
+    public async Task<IReadOnlyList<MashProfileResponse>> GetMashProfilesAsync(
+        string ownerId,
+        CancellationToken cancellationToken)
+    {
+        var profiles = await dbContext.MashProfiles
+            .AsNoTracking()
+            .Where(profile => profile.OwnerId == ownerId)
+            .OrderBy(profile => profile.Name)
+            .ToListAsync(cancellationToken);
+
+        return profiles.Select(BrewingProfileMappings.ToResponse).ToArray();
+    }
+
+    public async Task<MashProfileResponse?> GetMashProfileAsync(
+        Guid id,
+        string ownerId,
+        CancellationToken cancellationToken)
+    {
+        var profile = await dbContext.MashProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.Id == id && item.OwnerId == ownerId,
+                cancellationToken);
+
+        return profile is null ? null : BrewingProfileMappings.ToResponse(profile);
+    }
+
+    public async Task<MashProfileResponse> CreateMashProfileAsync(
+        CreateMashProfileRequest request,
+        string ownerId,
+        CancellationToken cancellationToken)
+    {
+        ValidateMashSteps(request.Steps);
+        var name = NormalizeName(request.Name);
+        var normalizedName = name.ToUpperInvariant();
+        await EnsureUniqueMashNameAsync(normalizedName, ownerId, null, cancellationToken);
+
+        var now = DateTimeOffset.UtcNow;
+        var profile = new MashProfileEntity
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = ownerId,
+            Name = name,
+            NormalizedName = normalizedName,
+            StepsJson = BrewingProfileMappings.SerializeSteps(request.Steps),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        dbContext.MashProfiles.Add(profile);
+        await SaveProfileAsync(
+            () => $"Mash profile '{name}' already exists.",
+            cancellationToken);
+
+        return BrewingProfileMappings.ToResponse(profile);
+    }
+
+    public async Task<MashProfileResponse?> UpdateMashProfileAsync(
+        Guid id,
+        UpdateMashProfileRequest request,
+        string ownerId,
+        CancellationToken cancellationToken)
+    {
+        ValidateMashSteps(request.Steps);
+        var profile = await dbContext.MashProfiles.SingleOrDefaultAsync(
+            item => item.Id == id && item.OwnerId == ownerId,
+            cancellationToken);
+        if (profile is null)
+        {
+            return null;
+        }
+
+        var name = NormalizeName(request.Name);
+        var normalizedName = name.ToUpperInvariant();
+        await EnsureUniqueMashNameAsync(normalizedName, ownerId, id, cancellationToken);
+
+        profile.Name = name;
+        profile.NormalizedName = normalizedName;
+        profile.StepsJson = BrewingProfileMappings.SerializeSteps(request.Steps);
+        profile.UpdatedAt = DateTimeOffset.UtcNow;
+        await SaveProfileAsync(
+            () => $"Mash profile '{name}' already exists.",
+            cancellationToken);
+
+        return BrewingProfileMappings.ToResponse(profile);
+    }
+
+    private async Task EnsureUniqueMashNameAsync(
+        string normalizedName,
+        string ownerId,
+        Guid? exceptId,
+        CancellationToken cancellationToken)
+    {
+        if (await dbContext.MashProfiles.AnyAsync(
+                profile => profile.OwnerId == ownerId
+                    && profile.NormalizedName == normalizedName
+                    && profile.Id != exceptId,
+                cancellationToken))
+        {
+            throw new ProfileConflictException("A mash profile with that name already exists.");
+        }
+    }
+
     private async Task EnsureUniqueSystemNameAsync(
         string normalizedName,
         string ownerId,
@@ -271,6 +373,24 @@ internal sealed class BrewingProfileService(BrewAppDbContext dbContext) : IBrewi
                     $"Water ion '{ion.IonName}' is duplicated.",
                     nameof(ions));
             }
+        }
+    }
+
+    private static void ValidateMashSteps(IReadOnlyCollection<MashStepRequest> steps)
+    {
+        if (steps.Count == 0)
+        {
+            throw new ArgumentException("A mash profile must contain at least one step.", nameof(steps));
+        }
+
+        if (steps.Any(step => step.TemperatureC < 0 || step.TemperatureC > 100))
+        {
+            throw new ArgumentException("Mash temperatures must be between 0 and 100 degrees Celsius.", nameof(steps));
+        }
+
+        if (steps.Any(step => step.DurationMin <= 0))
+        {
+            throw new ArgumentException("Mash step durations must be greater than zero.", nameof(steps));
         }
     }
 

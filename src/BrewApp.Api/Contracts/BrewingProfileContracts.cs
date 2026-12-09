@@ -128,7 +128,8 @@ public sealed record WaterIonLevelResponse(string IonName, decimal AmountMgPerL)
 public sealed record RecipeProfileSnapshotResponse(
     SystemProfileSnapshotResponse System,
     WaterProfileSnapshotResponse SourceWater,
-    WaterProfileSnapshotResponse TargetWater);
+    WaterProfileSnapshotResponse TargetWater,
+    MashProfileSnapshotResponse? Mash);
 
 /// <summary>System profile values frozen with a recipe version.</summary>
 public sealed record SystemProfileSnapshotResponse(
@@ -147,3 +148,56 @@ public sealed record WaterProfileSnapshotResponse(
     Guid ProfileId,
     string Name,
     IReadOnlyList<WaterIonLevelResponse> Ions);
+
+/// <summary>Mash profile owned by a user.</summary>
+public sealed record MashProfileResponse(
+    Guid Id,
+    string Name,
+    IReadOnlyList<MashStepResponse> Steps,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>Input for creating a mash profile.</summary>
+public sealed record CreateMashProfileRequest
+{
+    /// <summary>Profile name.</summary>
+    [Required, StringLength(200, MinimumLength = 1)]
+    public required string Name { get; init; }
+
+    /// <summary>Ordered mash steps.</summary>
+    [Required, MinLength(1), ValidateEnumeratedItems]
+    public required List<MashStepRequest> Steps { get; init; }
+}
+
+/// <summary>Input for updating a mash profile.</summary>
+public sealed record UpdateMashProfileRequest
+{
+    /// <summary>Profile name.</summary>
+    [Required, StringLength(200, MinimumLength = 1)]
+    public required string Name { get; init; }
+
+    /// <summary>Ordered mash steps.</summary>
+    [Required, MinLength(1), ValidateEnumeratedItems]
+    public required List<MashStepRequest> Steps { get; init; }
+}
+
+/// <summary>One mash step, in the order supplied.</summary>
+public sealed record MashStepRequest
+{
+    /// <summary>Temperature in degrees Celsius.</summary>
+    [Range(typeof(decimal), "0", "100")]
+    public required decimal TemperatureC { get; init; }
+
+    /// <summary>Duration in minutes.</summary>
+    [Range(typeof(decimal), "0.001", "1440")]
+    public required decimal DurationMin { get; init; }
+}
+
+/// <summary>One mash step in its configured order.</summary>
+public sealed record MashStepResponse(decimal TemperatureC, decimal DurationMin);
+
+/// <summary>A frozen mash profile snapshot.</summary>
+public sealed record MashProfileSnapshotResponse(
+    Guid ProfileId,
+    string Name,
+    IReadOnlyList<MashStepResponse> Steps);

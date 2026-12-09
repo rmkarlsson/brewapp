@@ -46,6 +46,9 @@ public sealed record RecipeDraftRequest
     [Required]
     public Guid? TargetWaterProfileId { get; init; }
 
+    /// <summary>Saved mash profile used by the recipe.</summary>
+    public Guid? MashProfileId { get; init; }
+
     /// <summary>Malt ingredients and their shares of total malt weight.</summary>
     [Required, MinLength(1), ValidateEnumeratedItems]
     public required List<MaltShareRequest> MashFermentables { get; init; }

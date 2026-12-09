@@ -99,22 +99,32 @@ Brewday view:
 Get a check list:
 A. Get checklist of actions
 A1. Fill water, show how much
-A2. Add salts, show how much 
+A2. Add salts, show how much
 A3. Add acids, save amount
 A4. Start heat
 A5. Mash in
 A6. Take pH, save value
-A7. Add more adic if needs, save amount
+A7. Add more acid if needed, save amount
 A8. If applicable replace malt
 A81. Take pH, save value
-A82. Add more adic if needs, save amount
+A82. Add more acid if needed, save amount
 A9. Remove grains
-A10. Take gravity reading and volume, save values
+A10. Take gravity reading and volume after mashing, save values
 A11. Adjust boil-time if low gravity
 A12. Take pH, save value
 A13. Adjust if needed with acid, save value
 A15. List hops to add for all stages, what hop and how much per addition
-A16. At boil time end, take gravity reading and volume, save values (will be used for brewhouse adjustment)
+A16. At boil time end, take gravity reading and volume after boiling, save values (will be used for brewhouse adjustment)
+
+Brew session:
+A. Select a frozen recipe version and start a brew session
+B. Save the time in minutes from mash start for each pH measurement
+C. Save the pH value for each measurement
+D. Save the amount of acid added in ml for each pH adjustment; it may be zero
+E. Calculate the total acid added for the session as the sum of all acid adjustments
+F. Save the volume in liters and measured original gravity in degrees Plato after mashing
+G. Save the volume in liters and measured original gravity in degrees Plato after boiling
+H. Brewday measurements belong to the brew session and are separate from later tasting notes
 
 
 Tasting view:
@@ -123,6 +133,17 @@ A1. Save colour and appearance notes
 A2. Save aroma notes
 A3. Save tasting notes
 A4. Save notes for changes to next batch
+
+Tasting note:
+A. One tasting note belongs to each brew session
+B. Save measured final gravity in degrees Plato
+C. Save free-text aroma notes
+D. Save free-text flavour notes
+E. Save free-text colour and appearance notes
+F. Save the optional pH of the finished beer
+G. Save a free-text comment with changes to make in the next recipe version
+H. The tasting note can be created once and then updated and completed over time
+I. Tasting never records or adds acid; acid additions belong only to brewday pH measurements
 
 ## API and persistence
 
@@ -136,7 +157,26 @@ The API registers named accounts at `POST /api/v1/auth/register` and uses ASP.NE
 
 Each account manages its own system and water profiles. Create profiles with `POST /api/v1/system-profiles` and `POST /api/v1/water-profiles`; both collections also support authenticated `GET` list, `GET /{id}`, and `PUT /{id}` operations. A recipe draft must reference one system profile, a source-water profile, and a target-water profile using their IDs. `POST /api/v1/recipe-calculations` is authenticated and uses those saved profiles rather than accepting inline calculation context. Profiles owned by another user cannot be used.
 
+Each account also manages ordered mash profiles. Create them with `POST /api/v1/mash-profiles`; the collection supports authenticated `GET` list, `GET /{id}`, and `PUT /{id}` operations. A mash profile has a name and at least one step containing Celsius temperature and duration in minutes. Step names and units are not accepted; each step is stored in the supplied order. A recipe draft must reference one mash profile owned by the same account. Editing a mash profile does not change snapshots already frozen with recipe versions; later edits should be made by creating a new mash profile.
+
 Drafts and frozen recipe snapshots store ingredient shares and recipe targets as JSONB; calculated quantities are not persisted. Each frozen version also stores a JSONB snapshot of the system, source-water, and target-water profile values used at freeze time, so later profile edits do not change historical versions. Older recipe versions without profile snapshots remain readable. The API applies EF Core migrations when it starts. In the Dev Container, run the API from `/workspaces` with `dotnet run --project src/BrewApp.Api`; `src/BrewApp.Api/BrewApp.Api.http` contains example authentication, profile, recipe, and calculation requests. Run all tests with `dotnet test BrewApp.sln`.
+
+Brew sessions are separate from tasting notes:
+
+- `POST /api/v1/brew-sessions` creates a session for a frozen recipe version.
+- `GET /api/v1/brew-sessions` lists the current user's sessions.
+- `GET /api/v1/brew-sessions/{id}` reads one owned session.
+- `PUT /api/v1/brew-sessions/{id}` updates brewday measurements.
+
+Each session stores its brew date and any number of pH measurements. A pH measurement contains `ph`, `minutesIntoMash`, and `acidAddedMl`; `totalAcidAddedMl` is calculated by summing the acid amounts. The session also stores optional post-mash and post-boil volume in liters and measured original gravity in degrees Plato. No temperature correction is used or stored for these measurements.
+
+One tasting note belongs to each brew session:
+
+- `GET /api/v1/brew-sessions/{brewSessionId}/tasting-note` reads the tasting note.
+- `POST /api/v1/brew-sessions/{brewSessionId}/tasting-note` creates it.
+- `PUT /api/v1/brew-sessions/{brewSessionId}/tasting-note` updates it.
+
+The tasting note stores optional final gravity in degrees Plato, optional pH for the finished beer, aroma, flavour, colour and appearance, and next-recipe changes. There is no acid or other brewday measurement in tasting. A tasting note can be updated and completed over time.
 
 The shared ingredient catalog is seeded from the project's Python malt and hop data. It includes fermentables (extract fraction and EBC color) and hops (alpha-acid fraction and optional note). Read access is public; adding entries requires authentication:
 
